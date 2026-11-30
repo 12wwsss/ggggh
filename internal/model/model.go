@@ -193,6 +193,8 @@ type ExamPaper struct {
 	CreatedAt   time.Time  `json:"created_at"`
 	// MaxAttempts 是允许考试的次数，发布时设置，默认 1。
 	MaxAttempts int `json:"max_attempts"`
+	// Job 是适用岗位；空字符串表示不限岗位（通用卷）。
+	Job string `json:"job"`
 }
 
 // ExamRecord 考试记录。

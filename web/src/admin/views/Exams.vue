@@ -12,7 +12,8 @@ const page = reactive({ page: 1, page_size: 20 })
 const allQuestions = ref([])
 const depts = ref([])
 const dialog = ref(false)
-const form = reactive({ title: '', question_ids: [], pass_score: 60, duration_min: 60, max_attempts: 1, dept_ids: [] })
+const form = reactive({ title: '', question_ids: [], pass_score: 60, duration_min: 60, max_attempts: 1, dept_ids: [], job: '' })
+const posts = ref([])
 
 const publishDialog = ref(false)
 const publishForm = reactive({ id: 0, title: '', max_attempts: 1, dept_ids: [] })
@@ -83,7 +84,8 @@ async function save() {
     await api.post('/api/v1/exam/papers', {
       title: form.title,
       question_ids: form.question_ids,
-      pass_score: Number(form.pass_score),
+      job: form.job || '',
+    pass_score: Number(form.pass_score),
       duration_min: Number(form.duration_min),
       max_attempts: Number(form.max_attempts),
       dept_ids: form.dept_ids,
@@ -142,6 +144,9 @@ function exportRecords() {
     <el-table v-loading="loading" :data="rows" size="small">
       <el-table-column prop="id" label="ID" width="64" />
       <el-table-column prop="title" label="试卷" min-width="220" />
+      <el-table-column label="适用岗位" width="130">
+        <template #default="{ row }">{{ row.job || '通用' }}</template>
+      </el-table-column>
       <el-table-column label="题目数" width="90">
         <template #default="{ row }">{{ row.question_ids?.length || 0 }}</template>
       </el-table-column>
@@ -173,6 +178,12 @@ function exportRecords() {
         <el-form-item label="选择题目">
           <el-select v-model="form.question_ids" multiple filterable style="width: 100%" placeholder="从题库中选择">
             <el-option v-for="q in allQuestions" :key="q.id" :label="`#${q.id} ${q.stem}`" :value="q.id" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="适用岗位">
+          <el-select v-model="form.job" clearable placeholder="不限岗位（通用卷）" style="width: 100%">
+            <el-option label="不限岗位（通用卷）" value="" />
+            <el-option v-for="p in posts" :key="p.id" :label="p.name" :value="p.name" />
           </el-select>
         </el-form-item>
         <el-form-item label="及格分">

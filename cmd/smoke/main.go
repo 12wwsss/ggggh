@@ -441,6 +441,45 @@ func main() {
 		}
 	}
 
+	// 试卷按岗位发放：本岗位能开考，别的岗位 403，列表也不出现
+	qb := mustGet("/api/questions?all=1&count=3", admin.token)
+	qids := []any{}
+	for _, it := range asList(map[string]any{"list": qb["items"]}) {
+		if m, ok := it.(map[string]any); ok {
+			qids = append(qids, m["id"])
+		}
+	}
+	if len(qids) >= 1 {
+		code, mine := admin.call("POST", "/api/v1/exam/papers", map[string]any{
+			"title": "岗位卷-采煤机司机", "question_ids": qids[:1], "job": "采煤机司机",
+			"status": "published", "pass_score": 60, "duration_min": 30, "max_attempts": 1,
+		})
+		myPid := int64(num(mine["id"]))
+		check(code == http.StatusOK && myPid > 0, "可创建按岗位发放的试卷")
+		if myPid > 0 {
+			code, _ = worker.call("POST", fmt.Sprintf("/api/v1/exam/papers/%d/start", myPid), nil)
+			check(code == http.StatusOK, "本岗位可开始岗位卷")
+		}
+		code, other := admin.call("POST", "/api/v1/exam/papers", map[string]any{
+			"title": "岗位卷-电工", "question_ids": qids[:1], "job": "电工",
+			"status": "published", "pass_score": 60, "duration_min": 30, "max_attempts": 1,
+		})
+		otherPid := int64(num(other["id"]))
+		if code == http.StatusOK && otherPid > 0 {
+			code, body := worker.raw("POST", fmt.Sprintf("/api/v1/exam/papers/%d/start", otherPid))
+			check(code == http.StatusForbidden, "其他岗位不能开始")
+			_ = body
+			cl := mustGet("/api/exams", worker.token)
+			found := false
+			for _, it := range asList(map[string]any{"list": cl["items"]}) {
+				if m, ok := it.(map[string]any); ok && int64(num(m["id"])) == otherPid {
+					found = true
+				}
+			}
+			check(!found, "其他岗位的试卷不出现在列表")
+		}
+	}
+
 	// 带图问答：上传图片 + 一句描述，接口必须能返回结果（OCR 可能为空，不应报错）
 	pngB64 := "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII="
 	code, up := callRaw("POST", "/api/upload", worker.token, map[string]any{"data": "data:image/png;base64," + pngB64})

@@ -88,6 +88,7 @@ onMounted(async () => {
           </van-tag>
         </div>
         <div class="muted" style="margin-top: 8px">
+          <van-tag plain style="margin-right: 6px">{{ p.job || '通用卷' }}</van-tag>
           及格 {{ p.pass_score }} 分 · 时长 {{ p.duration_min }} 分钟 · 可考 {{ info(p).max }} 次
           <span v-if="p.end_at"> · 截止 {{ fmtDate(p.end_at, true) }}</span>
         </div>

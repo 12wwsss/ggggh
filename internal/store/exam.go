@@ -8,13 +8,14 @@ import (
 )
 
 // ListPapers 查询试卷。
-func (s *Store) ListPapers(ctx context.Context, status string, deptID *int64, limit, offset int) ([]model.ExamPaper, int, error) {
+func (s *Store) ListPapers(ctx context.Context, status string, deptID *int64, job string, limit, offset int) ([]model.ExamPaper, int, error) {
 	rows, err := s.pool.Query(ctx, `select id, title, dept_id, dept_ids, question_ids, total_score, pass_score,
-		duration_min, start_at, end_at, status, created_by, created_at, max_attempts, count(*) over() as total
+		duration_min, start_at, end_at, status, created_by, created_at, max_attempts, job, count(*) over() as total
 		from exam_paper
 		where ($1='' or status=$1)
 		  and ($2::bigint is null or cardinality(dept_ids)=0 or $2 = any(dept_ids))
-		order by id desc limit $3 offset $4`, status, deptID, limit, offset)
+		  and ($5='' or job='' or job=$5)
+		order by id desc limit $3 offset $4`, status, deptID, limit, offset, job)
 	if err != nil {
 		return nil, 0, wrapErr("查询试卷", err)
 	}
@@ -24,7 +25,7 @@ func (s *Store) ListPapers(ctx context.Context, status string, deptID *int64, li
 	for rows.Next() {
 		var p model.ExamPaper
 		if err := rows.Scan(&p.ID, &p.Title, &p.DeptID, &p.DeptIDs, &p.QuestionIDs, &p.TotalScore, &p.PassScore,
-			&p.DurationMin, &p.StartAt, &p.EndAt, &p.Status, &p.CreatedBy, &p.CreatedAt, &p.MaxAttempts, &total); err != nil {
+			&p.DurationMin, &p.StartAt, &p.EndAt, &p.Status, &p.CreatedBy, &p.CreatedAt, &p.MaxAttempts, &p.Job, &total); err != nil {
 			return nil, 0, err
 		}
 		out = append(out, p)
@@ -36,9 +37,9 @@ func (s *Store) ListPapers(ctx context.Context, status string, deptID *int64, li
 func (s *Store) GetPaper(ctx context.Context, id int64) (*model.ExamPaper, error) {
 	var p model.ExamPaper
 	err := s.pool.QueryRow(ctx, `select id, title, dept_id, dept_ids, question_ids, total_score, pass_score,
-		duration_min, start_at, end_at, status, created_by, created_at, max_attempts from exam_paper where id=$1`, id).
+		duration_min, start_at, end_at, status, created_by, created_at, max_attempts, job from exam_paper where id=$1`, id).
 		Scan(&p.ID, &p.Title, &p.DeptID, &p.DeptIDs, &p.QuestionIDs, &p.TotalScore, &p.PassScore,
-			&p.DurationMin, &p.StartAt, &p.EndAt, &p.Status, &p.CreatedBy, &p.CreatedAt, &p.MaxAttempts)
+			&p.DurationMin, &p.StartAt, &p.EndAt, &p.Status, &p.CreatedBy, &p.CreatedAt, &p.MaxAttempts, &p.Job)
 	if isNoRows(err) {
 		return nil, ErrNotFound
 	}
@@ -52,10 +53,10 @@ func (s *Store) GetPaper(ctx context.Context, id int64) (*model.ExamPaper, error
 func (s *Store) CreatePaper(ctx context.Context, p *model.ExamPaper) (int64, error) {
 	var id int64
 	err := s.pool.QueryRow(ctx, `insert into exam_paper
-		(title, dept_id, dept_ids, question_ids, total_score, pass_score, duration_min, start_at, end_at, status, created_by, max_attempts)
-		values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) returning id`,
+		(title, dept_id, dept_ids, question_ids, total_score, pass_score, duration_min, start_at, end_at, status, created_by, max_attempts, job)
+		values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) returning id`,
 		p.Title, p.DeptID, arr64(p.DeptIDs), arr64(p.QuestionIDs), p.TotalScore, p.PassScore, p.DurationMin,
-		p.StartAt, p.EndAt, p.Status, p.CreatedBy, p.MaxAttempts).Scan(&id)
+		p.StartAt, p.EndAt, p.Status, p.CreatedBy, p.MaxAttempts, p.Job).Scan(&id)
 	return id, wrapErr("新建试卷", err)
 }
 

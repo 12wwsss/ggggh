@@ -500,7 +500,11 @@ func (s *Server) compatExamList(c *gin.Context) {
 	if u.DeptID != nil {
 		dept = u.DeptID
 	}
-	papers, _, err := s.Store.ListPapers(c.Request.Context(), "published", dept, 50, 0)
+	job := ""
+	if u.Role != model.RoleAdmin && u.Role != model.RoleSafety {
+		job = u.Post
+	}
+	papers, _, err := s.Store.ListPapers(c.Request.Context(), "published", dept, job, 50, 0)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"ok": false, "message": "查询失败"})
 		return
@@ -539,7 +543,7 @@ func (s *Server) compatExamList(c *gin.Context) {
 			status = "done"
 		}
 		items = append(items, gin.H{
-			"id": p.ID, "title": p.Title, "job": "", "questions": len(p.QuestionIDs),
+			"id": p.ID, "title": p.Title, "job": p.Job, "questions": len(p.QuestionIDs),
 			"minutes": p.DurationMin, "pass": p.PassScore, "total_score": p.TotalScore,
 			"status": status, "attempts": attempts, "max_attempts": maxAttempts,
 			"score": lastScore, "passed": passed, "mine": true,
@@ -581,6 +585,10 @@ func (s *Server) compatExamStart(c *gin.Context) {
 			c.JSON(http.StatusForbidden, gin.H{"ok": false, "message": "这份试卷不是发给你所在区队的"})
 			return
 		}
+	}
+	if paper.Job != "" && u.Post != paper.Job {
+		c.JSON(http.StatusForbidden, gin.H{"ok": false, "message": "这份试卷只发给「" + paper.Job + "」岗位"})
+		return
 	}
 	rec, err := s.Store.StartExam(c.Request.Context(), paper.ID, u.ID, paper.MaxAttempts)
 	if err != nil {

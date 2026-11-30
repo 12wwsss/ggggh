@@ -297,8 +297,9 @@ onBeforeUnmount(() => {
       </div>
     </div>
 
+    <input ref="fileInput" type="file" accept="image/*" capture="environment" style="display: none" @change="onFile" />
+
     <div class="composer lt-composer">
-      <input ref="fileInput" type="file" accept="image/*" capture="environment" style="display: none" @change="onFile" />
       <button class="lt-photo" :disabled="uploading" @click="pickImage">{{ uploading ? '…' : '拍' }}</button>
       <button class="lt-mic" @click="voiceInput">说</button>
       <input

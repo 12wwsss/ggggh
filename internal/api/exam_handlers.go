@@ -24,7 +24,13 @@ func (s *Server) listPapers(c *gin.Context) {
 	if sc := scopeOf(c); sc != "all" && cl.DeptID > 0 {
 		dept = &cl.DeptID
 	}
-	list, total, err := s.Store.ListPapers(c.Request.Context(), status, dept, size, offset)
+	job := ""
+	if cl.Role != model.RoleAdmin && cl.Role != model.RoleSafety {
+		if user, err := s.Store.GetUserByID(c.Request.Context(), cl.UserID); err == nil {
+			job = user.Post
+		}
+	}
+	list, total, err := s.Store.ListPapers(c.Request.Context(), status, dept, job, size, offset)
 	if err != nil {
 		fail(c, http.StatusInternalServerError, "查询试卷失败")
 		return
@@ -65,6 +71,7 @@ type paperReq struct {
 	DurationMin int     `json:"duration_min"`
 	Status      string  `json:"status"`
 	MaxAttempts int     `json:"max_attempts"`
+	Job         string  `json:"job"`
 }
 
 func (s *Server) createPaper(c *gin.Context) {
@@ -100,7 +107,7 @@ func (s *Server) createPaper(c *gin.Context) {
 	id, err := s.Store.CreatePaper(c.Request.Context(), &model.ExamPaper{
 		Title: req.Title, DeptID: firstDept, DeptIDs: req.DeptIDs, QuestionIDs: req.QuestionIDs,
 		TotalScore: 100, PassScore: req.PassScore, DurationMin: req.DurationMin,
-		Status: status, CreatedBy: &cl.UserID, MaxAttempts: req.MaxAttempts,
+		Status: status, CreatedBy: &cl.UserID, MaxAttempts: req.MaxAttempts, Job: strings.TrimSpace(req.Job),
 	})
 	if err != nil {
 		fail(c, http.StatusInternalServerError, "新建试卷失败")
@@ -173,6 +180,13 @@ func (s *Server) startExam(c *gin.Context) {
 		return
 	}
 	cl := claims(c)
+	if paper.Job != "" {
+		u, err := s.Store.GetUserByID(ctx, cl.UserID)
+		if err != nil || u.Post != paper.Job {
+			fail(c, http.StatusForbidden, "这份试卷只发给「"+paper.Job+"」岗位")
+			return
+		}
+	}
 	rec, err := s.Store.StartExam(ctx, id, cl.UserID, paper.MaxAttempts)
 	if err != nil {
 		if err == store.ErrConflict {
