@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"os"
@@ -482,7 +483,7 @@ func (s *Server) uploadIssueAttachment(c *gin.Context) {
 		fail(c, http.StatusBadRequest, "附件不能超过 32MB")
 		return
 	}
-	dir := filepath.Join(s.Cfg.StorageDir, "issues", strconv.FormatInt(id, 10))
+	dir := filepath.Join(s.Cfg.StorageDir, "uploads")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		fail(c, http.StatusInternalServerError, "创建附件目录失败")
 		return
@@ -493,7 +494,8 @@ func (s *Server) uploadIssueAttachment(c *gin.Context) {
 		return
 	}
 	defer src.Close()
-	dstPath := filepath.Join(dir, filepath.Base(file.Filename))
+	dstName := fmt.Sprintf("%d_%s", time.Now().UnixNano(), filepath.Base(file.Filename))
+	dstPath := filepath.Join(dir, dstName)
 	dst, err := os.Create(dstPath)
 	if err != nil {
 		fail(c, http.StatusInternalServerError, "保存附件失败")
@@ -509,7 +511,7 @@ func (s *Server) uploadIssueAttachment(c *gin.Context) {
 
 	cl := claims(c)
 	aid, err := s.Store.AddIssueAttachment(c.Request.Context(), &model.IssueAttachment{
-		IssueID: id, FileName: dstPath, FileSize: file.Size,
+		IssueID: id, FileName: dstName, FileSize: file.Size,
 		SHA256: hex.EncodeToString(h.Sum(nil)), UploaderID: &cl.UserID,
 	})
 	if err != nil {
@@ -544,11 +546,15 @@ func (s *Server) downloadIssueAttachment(c *gin.Context) {
 		fail(c, http.StatusNotFound, "附件不存在")
 		return
 	}
-	if _, err := os.Stat(att.FileName); err != nil {
+	path := att.FileName
+	if !filepath.IsAbs(path) {
+		path = filepath.Join(s.Cfg.StorageDir, "uploads", filepath.Base(path))
+	}
+	if _, err := os.Stat(path); err != nil {
 		fail(c, http.StatusNotFound, "附件文件已丢失")
 		return
 	}
-	c.FileAttachment(att.FileName, filepath.Base(att.FileName))
+	c.FileAttachment(path, filepath.Base(att.FileName))
 }
 
 func (s *Server) listIssueAttachments(c *gin.Context) {
