@@ -266,7 +266,8 @@ func (s *Server) compatCreateIssue(c *gin.Context) {
 	if len(meta) > 0 {
 		desc = strings.Join(meta, " ") + "\n" + desc
 	}
-	issue := &model.Issue{Title: title, Description: desc, Severity: severity, Post: u.Post, ReporterID: &u.ID}
+	issue := &model.Issue{Title: title, Description: desc, Severity: severity, Post: u.Post,
+		Location: strings.TrimSpace(req.Loc), ReporterID: &u.ID}
 	if u.DeptID != nil {
 		issue.DeptID = u.DeptID
 	}
@@ -409,7 +410,7 @@ func (s *Server) compatListIssues(c *gin.Context) {
 			"reject_reason":  rejectReason,
 			"title":          it.Title,
 			"desc":           compatIssueDesc(it.Description),
-			"loc":            compatIssueLoc(it.Description),
+			"loc":            firstNonEmpty(it.Location, compatIssueLoc(it.Description)),
 			"type":           compatIssueType(it.CateName, it.Description),
 			"dept_id":        it.DeptID,
 			"level":          it.Severity,

@@ -10,6 +10,7 @@ const papers = ref(0)
 const recent = ref([])
 const culture = ref([])
 const risks = ref([])
+const summary = ref(null)
 const loading = ref(true)
 
 // 头部说的是“几件事要办”，不是场次：考试 5 场也只是 1 件事。
@@ -24,17 +25,19 @@ const presets = [
 
 onMounted(async () => {
   try {
-    const [mine, examList, logs, cultureArticles, cultureCards, riskList] = await Promise.all([
+    const [mine, examList, logs, cultureArticles, cultureCards, riskList, sum] = await Promise.all([
       api.get('/api/v1/broadcast/mine', { pending: true }),
       api.get('/api/v1/exam/papers', { page_size: 5 }),
       api.get('/api/v1/qa/logs', { page_size: 3 }),
       api.get('/api/v1/culture', { kind: 'article' }).catch(() => ({ items: [] })),
       api.get('/api/v1/culture', { kind: 'culture' }).catch(() => ({ items: [] })),
       api.get('/api/risks').catch(() => ({ items: [] })),
+      api.get('/api/employee/summary').catch(() => null),
     ])
     pendingAck.value = (mine || []).length
     papers.value = (examList.list || []).length
     recent.value = (logs.list || []).slice(0, 3)
+    summary.value = sum
     const all = (riskList && riskList.items) || []
     const post = String(user.value.post || '')
     const matched = all.filter((r) => !post || !r.job || r.job === '通用' || post.includes(r.job))
@@ -88,6 +91,27 @@ function ask(q) {
         </button>
         <div v-if="!papers && !pendingAck && !loading" class="lt-empty">
           今天没有待办，可以查条款
+        </div>
+      </div>
+
+      <div v-if="summary" class="lt-card lt-learn">
+        <div class="lt-card-head">
+          <span class="lt-tag">我的学习</span>
+          <button class="lt-more" @click="router.push('/learn')">去学习 →</button>
+        </div>
+        <div class="lt-learn-row">
+          <div class="lt-learn-num">
+            <b>{{ summary.hours || 0 }}</b><span>/{{ summary.targetHours || 72 }} 学时</span>
+          </div>
+          <div class="lt-learn-num"><b>{{ summary.readCount || 0 }}</b><span>已学内容</span></div>
+          <div class="lt-learn-num"><b>{{ summary.quiz?.attempts || 0 }}</b><span>答题次数</span></div>
+          <div class="lt-learn-num"><b>{{ summary.issue?.pending || 0 }}</b><span>待办问题</span></div>
+        </div>
+        <div class="lt-learn-bar">
+          <span :style="{ width: Math.min(100, Math.round(((summary.hours || 0) / (summary.targetHours || 72)) * 100)) + '%' }"></span>
+        </div>
+        <div class="muted" style="margin-top: 6px; font-size: 12px">
+          {{ summary.qualified ? '学时已达标' : '学时统计只算已完成的学习条目' }}
         </div>
       </div>
 
@@ -167,6 +191,40 @@ function ask(q) {
   opacity: 0.75;
 }
 
+.lt-learn-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 10px;
+}
+.lt-learn-num {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.lt-learn-num b {
+  font-size: 24px;
+  font-family: var(--font-serif);
+  color: var(--ink);
+  line-height: 1.2;
+}
+.lt-learn-num span {
+  font-size: 12px;
+  color: var(--ink-3);
+}
+.lt-learn-bar {
+  height: 6px;
+  background: var(--rule);
+  margin-top: 10px;
+}
+.lt-learn-bar span {
+  display: block;
+  height: 100%;
+  background: var(--seal);
+}
+
 .lt-quick {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -230,7 +288,41 @@ function ask(q) {
   gap: 12px;
   margin-bottom: 16px;
 }
-.lt-row .lt-quick {
+.lt-row .lt-learn-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 10px;
+}
+.lt-learn-num {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.lt-learn-num b {
+  font-size: 24px;
+  font-family: var(--font-serif);
+  color: var(--ink);
+  line-height: 1.2;
+}
+.lt-learn-num span {
+  font-size: 12px;
+  color: var(--ink-3);
+}
+.lt-learn-bar {
+  height: 6px;
+  background: var(--rule);
+  margin-top: 10px;
+}
+.lt-learn-bar span {
+  display: block;
+  height: 100%;
+  background: var(--seal);
+}
+
+.lt-quick {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 8px;

@@ -91,6 +91,12 @@ export async function fetchText(path) {
   return typeof resp === 'string' ? resp : String(resp ?? '')
 }
 
+// 带令牌取图片 blob，用于详情页缩略图（不能把 token 拼进 img src）。
+export async function blobUrl(path) {
+  const blob = await http.request({ method: 'get', url: path, responseType: 'blob' })
+  return URL.createObjectURL(blob)
+}
+
 // 下载 CSV 等文件：带令牌取 blob，再触发浏览器保存。
 export async function download(path, filename) {
   const blob = await http.request({ method: 'get', url: path, responseType: 'blob' })

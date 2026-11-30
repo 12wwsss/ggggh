@@ -54,3 +54,13 @@ func (s *Server) ocrImageText(c *gin.Context, image string) string {
 	}
 	return text
 }
+
+// firstNonEmpty 返回第一个非空字符串。
+func firstNonEmpty(values ...string) string {
+	for _, v := range values {
+		if strings.TrimSpace(v) != "" {
+			return v
+		}
+	}
+	return ""
+}

@@ -643,7 +643,7 @@ func main() {
 	section("S7 问题闭环")
 	_, iss := worker.call("POST", "/api/v1/issues", map[string]any{
 		"title": "1302 工作面端头支护不足", "description": "端头 3 架棚梁未按规程架设，存在空顶。",
-		"severity": "high", "cate_id": 1,
+		"severity": "high", "cate_id": 1, "location": "1302 工作面端头 3# 架",
 	})
 	issueID := int64(num(iss["id"]))
 	check(issueID > 0, "问题上报成功")
@@ -655,6 +655,15 @@ func main() {
 		userPost = str(u["post"])
 	}
 	check(str(iss["post"]) == userPost, fmt.Sprintf("问题记录上报人岗位（%q）", str(iss["post"])))
+
+	// 地点与现场照片
+	code, detail := worker.call("GET", fmt.Sprintf("/api/v1/issues/%d", issueID), nil)
+	check(code == http.StatusOK && str(detail["location"]) == "1302 工作面端头 3# 架", "问题记录上报地点")
+	png := []byte{0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A}
+	code, _ = uploadBytes(fmt.Sprintf("/api/v1/issues/%d/attachments", issueID), "site.png", worker.token, png)
+	check(code == http.StatusOK, "问题可上传现场照片")
+	code, atts := worker.raw("GET", fmt.Sprintf("/api/v1/issues/%d/attachments", issueID))
+	check(code == http.StatusOK && strings.Contains(atts, "site.png"), "详情能看到现场照片")
 
 	_, issueRep := admin.call("GET", "/api/v1/reports/issues?days=14", nil)
 	wantPost := userPost

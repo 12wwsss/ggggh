@@ -221,6 +221,7 @@ async function main() {
   text = await cdp.evaluate('document.body.innerText')
   check(text.includes('欢迎回来'), '员工首页加载')
   check(text.includes('问规程') && text.includes('学规程'), '首页功能入口渲染')
+  check(text.includes('我的学习') && text.includes('学时'), '首页展示学习统计')
   const tabTexts = await cdp.evaluate(`[...document.querySelectorAll('.van-tabbar-item')].map((x) => x.textContent.trim()).join('/')`)
   check(['首页', '问答', '学习', '我的'].every((t) => tabTexts.includes(t)), '底栏四项与小程序一致')
   // 大字模式开关：默认开启，可关闭且立即生效
@@ -530,6 +531,7 @@ async function main() {
     ['/risks', '岗位风险', '员工端岗位风险可打开', 'employee-risks.png'],
     ['/todos', '待办', '员工端待办可打开', 'employee-todos.png'],
     ['/practice', '练题', '员工端练题可打开', 'employee-practice.png'],
+    ['/issues/new', '现场照片', '上报页支持照片与地点', 'employee-issue-new.png'],
     ['/settings', '帮助与设置', '员工端帮助与设置可打开', 'employee-settings.png'],
   ]) {
     await cdp.send('Page.navigate', { url: `${base}${path}` })

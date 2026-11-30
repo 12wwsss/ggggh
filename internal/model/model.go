@@ -285,7 +285,9 @@ type Issue struct {
 	DeptID      *int64 `json:"dept_id,omitempty"`
 	DeptName    string `json:"dept_name,omitempty"`
 	// Post 是上报人岗位快照，上报时写入，之后改岗不影响历史统计。
-	Post          string     `json:"post,omitempty"`
+	Post string `json:"post,omitempty"`
+	// Location 是上报地点（井下以文字描述为主，如 1302 端头）。
+	Location      string     `json:"location,omitempty"`
 	ReporterID    *int64     `json:"reporter_id,omitempty"`
 	Reporter      string     `json:"reporter,omitempty"`
 	AssigneeID    *int64     `json:"assignee_id,omitempty"`

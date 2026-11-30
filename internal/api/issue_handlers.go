@@ -19,6 +19,7 @@ import (
 )
 
 type issueReq struct {
+	Location    string     `json:"location"`
 	Title       string     `json:"title" binding:"required"`
 	Description string     `json:"description"`
 	CateID      *int64     `json:"cate_id"`
@@ -70,6 +71,7 @@ func (s *Server) createIssue(c *gin.Context) {
 	}
 	issue, err := s.Store.CreateIssue(c.Request.Context(), &model.Issue{
 		Title: req.Title, Description: req.Description, CateID: req.CateID, DeptID: dept, Post: post,
+		Location:   strings.TrimSpace(req.Location),
 		ReporterID: &cl.UserID, AssigneeID: req.AssigneeID, Severity: severity, Deadline: req.Deadline,
 	})
 	if err != nil {
@@ -567,6 +569,10 @@ func (s *Server) listIssueAttachments(c *gin.Context) {
 	if err != nil {
 		fail(c, http.StatusInternalServerError, "查询附件失败")
 		return
+	}
+	// 只暴露文件名，不把服务器路径发给前端（下载仍按库里存的实际路径取）
+	for i := range list {
+		list[i].FileName = filepath.Base(list[i].FileName)
 	}
 	ok(c, list)
 }

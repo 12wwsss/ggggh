@@ -1,5 +1,5 @@
 <script setup>
-import { ref } from 'vue'
+import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { showDialog, showToast } from 'vant'
 import { api, clearSession, getUser } from '../../shared/http'
@@ -12,6 +12,15 @@ const oldPassword = ref('')
 const newPassword = ref('')
 const busy = ref(false)
 const large = useLarge()
+const summary = ref(null)
+
+onMounted(async () => {
+  try {
+    summary.value = await api.get('/api/employee/summary')
+  } catch {
+    summary.value = null
+  }
+})
 const isLeader = ['admin', 'dept_leader', 'safety'].includes((getUser() || {}).role)
 
 async function changePassword() {
@@ -69,6 +78,20 @@ async function logout() {
         </div>
       </div>
 
+      <div v-if="summary" class="card" style="margin-bottom: 12px">
+        <div class="row-between">
+          <strong>我的学习</strong>
+          <van-tag v-if="summary.qualified" type="success">学时已达标</van-tag>
+        </div>
+        <div class="stat-row">
+          <div><b>{{ summary.hours || 0 }}</b><span>/{{ summary.targetHours || 72 }} 学时</span></div>
+          <div><b>{{ summary.readCount || 0 }}</b><span>已学内容</span></div>
+          <div><b>{{ summary.quiz?.attempts || 0 }}</b><span>答题次数</span></div>
+          <div><b>{{ summary.issue?.pending || 0 }}</b><span>待办问题</span></div>
+        </div>
+        <div class="bar"><span :style="{ width: Math.min(100, Math.round(((summary.hours || 0) / (summary.targetHours || 72)) * 100)) + '%' }"></span></div>
+      </div>
+
       <van-cell-group inset style="margin-bottom: 12px">
         <van-cell title="账号" :value="user.username" />
         <van-cell title="角色" :value="roleText[user.role] || user.role" />
@@ -104,3 +127,39 @@ async function logout() {
     </div>
   </div>
 </template>
+
+<style scoped>
+.stat-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 12px;
+}
+.stat-row > div {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.stat-row b {
+  font-size: 22px;
+  font-family: var(--font-serif);
+  color: var(--ink);
+  line-height: 1.2;
+}
+.stat-row span {
+  font-size: 12px;
+  color: var(--ink-3);
+}
+.bar {
+  height: 6px;
+  background: var(--rule);
+  margin-top: 10px;
+}
+.bar span {
+  display: block;
+  height: 100%;
+  background: var(--seal);
+}
+</style>

@@ -2,7 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { showToast } from 'vant'
-import { api, download, getUser } from '../../shared/http'
+import { api, blobUrl, download, getUser } from '../../shared/http'
 import { fmtTime, issueStatus, severityText } from '../../shared/format'
 
 const route = useRoute()
@@ -15,6 +15,30 @@ const actionKind = ref('')
 const comment = ref('')
 const rectResult = ref('')
 const busy = ref(false)
+const imageUrls = ref({})
+const preview = ref(false)
+const previewIndex = ref(0)
+
+const imageAttachments = computed(() => {
+  const list = attachments.value.filter((a) => /\.(png|jpe?g|webp|gif)$/i.test(a.file_name || ''))
+  return list.map((a) => ({ ...a, url: imageUrls.value[a.id] || '' }))
+})
+
+function openPreview(i) {
+  previewIndex.value = i
+  preview.value = true
+}
+
+async function loadImages() {
+  for (const a of imageAttachments.value) {
+    if (imageUrls.value[a.id]) continue
+    try {
+      imageUrls.value = { ...imageUrls.value, [a.id]: await blobUrl(`/api/v1/issues/${route.params.id}/attachments/${a.id}`) }
+    } catch {
+      // 单张失败不影响其它图
+    }
+  }
+}
 
 const isLeader = computed(() => me.role === 'admin' || me.role === 'dept_leader')
 
@@ -55,6 +79,7 @@ async function load() {
     issue.value = i
     flow.value = f || []
     attachments.value = a || []
+    loadImages()
   } catch (e) {
     showToast(e.message)
   }
@@ -139,6 +164,7 @@ async function upload(event) {
           <div class="muted" style="margin-top: 12px">
             上报：{{ issue.reporter || '—' }} · {{ fmtTime(issue.created_at) }}
           </div>
+          <div v-if="issue.location" class="muted">地点：{{ issue.location }}</div>
           <div class="muted">责任区队：{{ issue.dept_name || '—' }}<span v-if="issue.deadline"> · 期限 {{ fmtTime(issue.deadline) }}</span></div>
           <div v-if="issue.result" class="muted" style="margin-top: 8px">整改结果：{{ issue.result }}</div>
           <div v-if="issue.verify_comment" class="muted" style="margin-top: 4px">验收意见：{{ issue.verify_comment }}</div>
@@ -173,13 +199,29 @@ async function upload(event) {
             </div>
             <div class="muted">{{ f.actor || '—' }}<span v-if="f.comment">：{{ f.comment }}</span></div>
           </div>
-          <div v-for="a in attachments" :key="a.id" class="att-row" @click="downloadAttachment(a)">
+          <div v-if="imageAttachments.length" class="shot-grid">
+            <img
+              v-for="(a, i) in imageAttachments"
+              :key="a.id"
+              :src="a.url"
+              alt="现场照片"
+              class="shot-thumb"
+              @click="openPreview(i)"
+            />
+          </div>
+          <div v-for="a in attachments" :key="'f' + a.id" class="att-row" @click="downloadAttachment(a)">
             <span>附件：{{ baseName(a.file_name) }}</span>
             <span class="muted num">{{ a.file_size }} B · 下载</span>
           </div>
         </div>
       </template>
     </div>
+
+    <van-popup v-model:show="preview" position="fullscreen" style="background: #000">
+      <div class="preview-wrap" @click="preview = false">
+        <img :src="imageAttachments[previewIndex]?.url" alt="现场照片" />
+      </div>
+    </van-popup>
 
     <van-popup v-model:show="showAction" position="bottom" round>
       <div class="pad">
@@ -208,3 +250,31 @@ async function upload(event) {
     </van-popup>
   </div>
 </template>
+
+<style scoped>
+.shot-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.shot-thumb {
+  width: 84px;
+  height: 84px;
+  object-fit: cover;
+  border: 1px solid var(--rule);
+  cursor: zoom-in;
+}
+.preview-wrap {
+  width: 100%;
+  height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.preview-wrap img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+</style>
