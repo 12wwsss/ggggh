@@ -442,8 +442,15 @@ func main() {
 	}
 
 	// 隐患辨识训练：建题 → 本岗位可见 → 员工列表不泄漏答案 → 作答判分 → 小程序进度
+	_, upImg := admin.call("POST", "/api/upload", map[string]any{
+		"data": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFElEQVR42mP8z8BQz0AEYBxVSFUAANXfBfkGq9WQAAAAAElFTkSuQmCC",
+	})
+	drillImg, _ := upImg["url"].(string)
+	if drillImg == "" {
+		drillImg = "/uploads/demo.jpg"
+	}
 	code, dres := admin.call("POST", "/api/v1/drills", map[string]any{
-		"title": "自测-端头支护辨识", "image_url": "/uploads/demo.jpg",
+		"title": "自测-端头支护辨识", "image_url": drillImg,
 		"options": []string{"没有隐患", "棚梁未架、空顶作业", "支护完好"}, "answer": 1,
 		"analysis": "端头空顶必须架棚。", "post": "采煤机司机", "level": "high", "status": "published",
 	})
