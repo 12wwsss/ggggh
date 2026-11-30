@@ -442,12 +442,12 @@ func main() {
 	}
 
 	// 隐患辨识训练：建题 → 本岗位可见 → 员工列表不泄漏答案 → 作答判分 → 小程序进度
-	_, upImg := admin.call("POST", "/api/upload", map[string]any{
+	drillImg := "/uploads/demo.jpg"
+	_, upImg := callRaw("POST", "/api/upload", admin.token, map[string]any{
 		"data": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFElEQVR42mP8z8BQz0AEYBxVSFUAANXfBfkGq9WQAAAAAElFTkSuQmCC",
 	})
-	drillImg, _ := upImg["url"].(string)
-	if drillImg == "" {
-		drillImg = "/uploads/demo.jpg"
+	if u, ok := upImg["url"].(string); ok && u != "" {
+		drillImg = u
 	}
 	code, dres := admin.call("POST", "/api/v1/drills", map[string]any{
 		"title": "自测-端头支护辨识", "image_url": drillImg,
