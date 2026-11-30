@@ -1096,7 +1096,8 @@ func (s *Server) compatChat(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"ok": false, "message": "问题不能为空"})
 		return
 	}
-	res, err := s.Svc.Ask(c.Request.Context(), s.compatCurrentUser(c), req.Question, c.ClientIP())
+	imageText := s.ocrImageText(c, req.Image)
+	res, err := s.Svc.AskWithImage(c.Request.Context(), s.compatCurrentUser(c), req.Question, imageText, c.ClientIP())
 	if err != nil {
 		s.Log.Error("兼容问答失败", "err", err)
 		c.JSON(http.StatusInternalServerError, gin.H{"ok": false, "message": "AI 服务异常，请稍后重试"})
@@ -1133,11 +1134,12 @@ func (s *Server) compatChat(c *gin.Context) {
 		})
 	}
 	c.JSON(http.StatusOK, gin.H{
-		"ok":       true,
-		"answer":   answer,
-		"cites":    cites,
-		"grounded": res.Answered,
-		"model":    res.Model,
-		"log_id":   res.LogID,
+		"ok":         true,
+		"answer":     answer,
+		"cites":      cites,
+		"grounded":   res.Answered,
+		"model":      res.Model,
+		"log_id":     res.LogID,
+		"image_text": res.ImageText,
 	})
 }

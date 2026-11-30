@@ -22,6 +22,8 @@
 
           <view class="answer-text">{{item.text}}<text wx:if="{{item.typing}}" class="cursor">▍</text></view>
 
+          <view wx:if="{{!item.typing && item.imageText}}" class="ocr-text">已识别图片文字：{{item.imageText}}</view>
+
           <view wx:if="{{!item.typing && item.cites.length}}" class="cites">
             <text class="cite" wx:for="{{item.cites}}" wx:for-item="c" wx:key="id">依据 · {{c.title}}</text>
           </view>

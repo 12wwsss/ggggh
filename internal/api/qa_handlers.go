@@ -12,6 +12,7 @@ import (
 
 type askReq struct {
 	Question string `json:"question" binding:"required"`
+	Image    string `json:"image"`
 }
 
 func (s *Server) ask(c *gin.Context) {
@@ -26,7 +27,8 @@ func (s *Server) ask(c *gin.Context) {
 		dept := cl.DeptID
 		user.DeptID = &dept
 	}
-	res, err := s.Svc.Ask(c.Request.Context(), user, req.Question, c.ClientIP())
+	imageText := s.ocrImageText(c, req.Image)
+	res, err := s.Svc.AskWithImage(c.Request.Context(), user, req.Question, imageText, c.ClientIP())
 	if err != nil {
 		s.Log.Error("问答失败", "err", err)
 		s.Metrics.Inc("qa_ask_total", map[string]string{"result": "error"})

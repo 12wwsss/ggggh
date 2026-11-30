@@ -16,6 +16,10 @@ function goBack() {
 
 const question = ref('')
 const sending = ref(false)
+const imageUrl = ref('')
+const imagePreview = ref('')
+const uploading = ref(false)
+const fileInput = ref(null)
 const messages = ref([
   {
     role: 'ai',
@@ -58,6 +62,53 @@ function orderedActions(m) {
   return [{ text: hit, first: true }, ...acts.map((text) => ({ text, first: false }))]
 }
 
+function pickImage() {
+  fileInput.value?.click()
+}
+
+// 压缩到长边 1280、JPEG 0.8，井下弱网也传得动
+function compress(file) {
+  return new Promise((resolve) => {
+    const img = new Image()
+    const url = URL.createObjectURL(file)
+    img.onload = () => {
+      const scale = Math.min(1, 1280 / Math.max(img.width, img.height))
+      const canvas = document.createElement('canvas')
+      canvas.width = Math.round(img.width * scale)
+      canvas.height = Math.round(img.height * scale)
+      canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height)
+      URL.revokeObjectURL(url)
+      resolve(canvas.toDataURL('image/jpeg', 0.8))
+    }
+    img.onerror = () => resolve('')
+    img.src = url
+  })
+}
+
+async function onFile(e) {
+  const file = e.target.files?.[0]
+  e.target.value = ''
+  if (!file) return
+  uploading.value = true
+  try {
+    const dataUrl = await compress(file)
+    if (!dataUrl) throw new Error('图片读取失败')
+    const up = await api.post('/api/upload', { data: dataUrl })
+    imageUrl.value = up.url
+    imagePreview.value = dataUrl
+    showToast('图片已添加，写一句你想问什么')
+  } catch (err) {
+    showToast(err.message || '图片上传失败')
+  } finally {
+    uploading.value = false
+  }
+}
+
+function removeImage() {
+  imageUrl.value = ''
+  imagePreview.value = ''
+}
+
 async function scrollBottom() {
   await nextTick()
   if (scroller.value) scroller.value.scrollTop = scroller.value.scrollHeight
@@ -66,13 +117,23 @@ async function scrollBottom() {
 async function send(text) {
   const q = (text ?? question.value).trim()
   if (!q || sending.value) return
-  messages.value.push({ role: 'me', text: q })
+  if (imagePreview.value && q.length < 8) {
+    showToast('图片提问请先写一句描述（至少 8 个字），例如：端头棚梁没架，这样行不行？')
+    return
+  }
+  const withImage = imagePreview.value
+  const imgUrl = imageUrl.value
+  messages.value.push({ role: 'me', text: q, image: withImage })
   const prev = messages.value[messages.value.length - 1]
   question.value = ''
   sending.value = true
   await scrollBottom()
   try {
-    const res = await api.post('/api/v1/qa/ask', { question: q })
+    const res = await api.post('/api/v1/qa/ask', { question: q, image: imgUrl || undefined })
+    if (imgUrl) {
+      imageUrl.value = ''
+      imagePreview.value = ''
+    }
     messages.value.push({
       role: 'ai',
       text: res.answer,
@@ -82,6 +143,7 @@ async function send(text) {
       answered: res.answered,
       logId: res.log_id,
       latency: res.latency_ms,
+      imageText: res.image_text || '',
       feedback: '',
     })
   } catch (e) {
@@ -186,13 +248,19 @@ onBeforeUnmount(() => {
 
     <div ref="scroller" class="page pad">
       <div v-for="(m, i) in messages" :key="i" :class="['bubble', m.role === 'me' ? 'me' : 'ai']">
-        <div v-if="m.role === 'me'">{{ displayText(m) }}</div>
+        <div v-if="m.role === 'me'">
+          <img v-if="m.image" :src="m.image" alt="上传的现场照片" class="lt-shot" />
+          <div>{{ displayText(m) }}</div>
+        </div>
         <ol v-if="m.role === 'ai' && m.actions && m.actions.length" class="actions">
           <li v-for="(a, ai) in orderedActions(m)" :key="ai">
             <span v-if="a.first" class="lt-first">先做</span>{{ a.text }}
           </li>
         </ol>
         <div v-if="m.role === 'ai' && leadText(m)">{{ leadText(m) }}</div>
+        <div v-if="m.role === 'ai' && m.imageText" class="lt-ocr">
+          已识别图片文字：{{ m.imageText }}
+        </div>
         <div v-if="m.role === 'ai' && m.citations && m.citations.length" class="cite-block">
           <span class="cite-label">依据</span>
           <span v-for="c in m.citations" :key="c.chunk_id" class="cite" @click="openClause(c)">
@@ -230,17 +298,25 @@ onBeforeUnmount(() => {
     </div>
 
     <div class="composer lt-composer">
+      <input ref="fileInput" type="file" accept="image/*" capture="environment" style="display: none" @change="onFile" />
+      <button class="lt-photo" :disabled="uploading" @click="pickImage">{{ uploading ? '…' : '拍' }}</button>
       <button class="lt-mic" @click="voiceInput">说</button>
       <input
         v-model="question"
         class="lt-input"
-        placeholder="打字，或按左边说话"
+        placeholder="写一句你想问什么（带图片时必填）"
         enterkeyhint="send"
         @keyup.enter="send()"
       />
       <button class="lt-send" :disabled="sending" @click="send()">
         {{ sending ? '…' : '发送' }}
       </button>
+    </div>
+
+    <div v-if="imagePreview" class="lt-shot-bar">
+      <img :src="imagePreview" alt="待发送的图片" />
+      <span>图片已添加，写一句你想问什么</span>
+      <button @click="removeImage">移除</button>
     </div>
 
     <van-popup v-model:show="showClause" position="bottom" round :style="{ maxHeight: '75%' }">
@@ -256,6 +332,69 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+.lt-photo {
+  flex: 0 0 56px;
+  height: 56px;
+  border: 2px solid var(--rule-strong);
+  border-radius: 4px;
+  background: var(--paper-2);
+  color: var(--ink);
+  font-family: var(--font-serif);
+  font-size: 20px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.lt-shot {
+  display: block;
+  max-width: 180px;
+  max-height: 180px;
+  margin-bottom: 8px;
+  border: 1px solid var(--rule);
+}
+.lt-ocr {
+  margin-top: 10px;
+  padding: 8px 10px;
+  border-left: 3px solid var(--rule-strong);
+  background: var(--paper-2);
+  color: var(--ink-2);
+  font-size: 13px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+}
+.lt-shot-bar {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(112px + env(safe-area-inset-bottom));
+  width: 100%;
+  max-width: 560px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px;
+  background: var(--paper-2);
+  border-top: 1px solid var(--rule);
+  font-size: 13px;
+  z-index: 19;
+}
+.lt-shot-bar img {
+  width: 40px;
+  height: 40px;
+  object-fit: cover;
+  border: 1px solid var(--rule);
+}
+.lt-shot-bar span {
+  flex: 1;
+  color: var(--ink-2);
+}
+.lt-shot-bar button {
+  border: 1px solid var(--rule-strong);
+  background: transparent;
+  color: var(--seal);
+  padding: 4px 10px;
+  cursor: pointer;
+}
+
 .lt-answer-acts {
   display: flex;
   gap: 10px;

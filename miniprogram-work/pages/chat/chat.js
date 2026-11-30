@@ -59,7 +59,8 @@ Page({
     if (this.data.loading) return
     // 有图片：必须先写一句问题再发，避免只丢张图过来
     if (this.data.pending) {
-      if (!q) return wx.showToast({ title: '先写下要问的问题', icon: 'none' })
+      if (!q) return wx.showToast({ title: '先写一句你想问什么', icon: 'none' })
+      if (q.length < 8) return wx.showToast({ title: '图片提问请写一句描述（至少 8 个字）', icon: 'none' })
       const p = this.data.pending
       this.setData({ pending: null })
       return this.askWithImage(p.url, p.local, q)
@@ -159,7 +160,8 @@ Page({
 
   askWithImage(url, localPath, text) {
     const q = String(text || '').trim()
-    if (!q) return wx.showToast({ title: '先写下要问的问题', icon: 'none' })
+    if (!q) return wx.showToast({ title: '先写一句你想问什么', icon: 'none' })
+    if (q.length < 8) return wx.showToast({ title: '图片提问请写一句描述（至少 8 个字）', icon: 'none' })
     const msgs = this.data.msgs.concat([{
       id: this.seq++, role: 'user', text: q, cites: [], image: localPath
     }])
@@ -318,7 +320,8 @@ Page({
       const idx = this.data.msgs.length
       const msgs = this.data.msgs.concat([{
         id: this.seq++, role: 'ai', text: '', full: res.answer,
-      cites: res.cites || [], grounded: res.grounded !== false, typing: true
+        cites: res.cites || [], grounded: res.grounded !== false, typing: true,
+        imageText: res.image_text || ''
       }])
       this.setData({ msgs, loading: false }, () => {
         this.scrollToBottom()

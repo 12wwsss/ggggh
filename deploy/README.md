@@ -36,11 +36,13 @@
 | `.txt` / `.md` / `.csv` / `.json` | 无 | FAQ 用 CSV（`问题,答案`）或 JSON（`[{"q":"…","a":"…"}]`） |
 | `.pdf` | `poppler-utils`（`pdftotext`） | 只抽文字层；扫描件没有文字层，需要 OCR |
 | `.doc` / `.wps` | `libreoffice-writer`（`soffice`） | 老 Word 格式 |
+| 图片问答 | `tesseract-ocr` + `tesseract-ocr-chi-sim` | 识别照片里的文字；没装时只按文字描述检索 |
 
 ```bash
 sudo apt-get install -y poppler-utils
 sudo apt-get install -y --no-install-recommends libreoffice-writer
-pdftotext -v && soffice --version   # 都能打印版本即就绪
+sudo apt-get install -y tesseract-ocr tesseract-ocr-chi-sim
+pdftotext -v && soffice --version && tesseract --version   # 都能打印版本即就绪
 ```
 
 PDF 优先走 `pdftotext`（不经过 Draw 转换，段落更完整）；没有它才会退回 LibreOffice；

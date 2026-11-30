@@ -35,6 +35,7 @@ type AskResult struct {
 	LatencyMS int              `json:"latency_ms"`
 	Model     string           `json:"model"`
 	LogID     int64            `json:"log_id,omitempty"`
+	ImageText string           `json:"image_text,omitempty"`
 }
 
 // Retrieved 是一条带分数的检索结果。
@@ -227,16 +228,38 @@ func fuseHits(vecHits []vector.Hit, lexHits []search.Hit, lookup func(int64) (*v
 
 // Ask 执行检索增强问答：检索、阈值判断、上下文拼装、模型调用、
 // 引用校验、兜底与留痕。
+// Ask 纯文字问答。
 func (s *Service) Ask(ctx context.Context, user *model.User, question, ip string) (*AskResult, error) {
+	return s.ask(ctx, user, question, question, ip)
+}
+
+// AskWithImage 带图片文字：检索用「问题 + 图片文字」，日志仍记录用户原问题。
+func (s *Service) AskWithImage(ctx context.Context, user *model.User, question, imageText, ip string) (*AskResult, error) {
+	img := strings.TrimSpace(imageText)
+	if img == "" {
+		return s.Ask(ctx, user, question, ip)
+	}
+	res, err := s.ask(ctx, user, question, strings.TrimSpace(question)+"\n图片文字："+img, ip)
+	if res != nil {
+		res.ImageText = img
+	}
+	return res, err
+}
+
+func (s *Service) ask(ctx context.Context, user *model.User, question, query, ip string) (*AskResult, error) {
 	start := time.Now()
 	question = strings.TrimSpace(question)
+	query = strings.TrimSpace(query)
 	if question == "" {
 		return nil, fmt.Errorf("问题不能为空")
+	}
+	if query == "" {
+		query = question
 	}
 
 	res := &AskResult{Model: s.Chat.Name()}
 
-	hits, err := s.Search(ctx, question, s.Cfg.Retrieval.TopK, s.Cfg.Retrieval.MinScore)
+	hits, err := s.Search(ctx, query, s.Cfg.Retrieval.TopK, s.Cfg.Retrieval.MinScore)
 	if err != nil && err != vector.ErrEmptyIndex {
 		return nil, err
 	}
@@ -254,7 +277,7 @@ func (s *Service) Ask(ctx context.Context, user *model.User, question, ip string
 		return res, nil
 	}
 
-	prompt := buildPrompt(question, hits, s.Cfg.Retrieval.MaxContextChars)
+	prompt := buildPrompt(query, hits, s.Cfg.Retrieval.MaxContextChars)
 	raw, err := s.Chat.Chat(ctx, []llm.Message{
 		{Role: "system", Content: "你是煤矿安全员智能助手，只依据给定资料回答，并标注条款号。"},
 		{Role: "user", Content: prompt},

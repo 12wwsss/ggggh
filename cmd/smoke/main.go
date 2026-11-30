@@ -441,6 +441,17 @@ func main() {
 		}
 	}
 
+	// 带图问答：上传图片 + 一句描述，接口必须能返回结果（OCR 可能为空，不应报错）
+	pngB64 := "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII="
+	code, up := callRaw("POST", "/api/upload", worker.token, map[string]any{"data": "data:image/png;base64," + pngB64})
+	check(code == http.StatusOK && up["url"] != "", "图片上传可用于问答")
+	if imgURL, _ := up["url"].(string); imgURL != "" {
+		code, ca := callRaw("POST", "/api/chat", worker.token, map[string]any{
+			"question": "这张图片里是什么，需要怎么处理？", "image": imgURL,
+		})
+		check(code == http.StatusOK && ca["ok"] == true, "带图问答可返回结果")
+	}
+
 	// 问答转人工：员工提交 → 安全科看到 → 回复 → 员工消息里能收到
 	code, tr := callRaw("POST", "/api/qa/transfer", worker.token, map[string]any{
 		"question": "瓦斯超限除了停电撤人还有哪些要求？",
