@@ -1,0 +1,57 @@
+<view class="page">
+  <block wx:if="{{stage === 'list'}}">
+    <view class="wrap">
+      <view class="card head">
+        <view class="between">
+          <text class="bold">看图找隐患</text>
+          <text class="tiny muted">{{done}} / {{total}} 已练</text>
+        </view>
+        <view class="tiny muted" style="margin-top:8rpx">答对 {{correct}} 道 · 先看现场，再选最符合的判断</view>
+      </view>
+
+      <view wx:if="{{!loading && !list.length}}" class="card empty">还没有训练题，等管理员上传</view>
+
+      <view class="card item" wx:for="{{list}}" wx:key="id" data-id="{{item.id}}" bindtap="play">
+        <image class="thumb" src="{{item.image}}" mode="aspectFill" />
+        <view class="body">
+          <view class="between">
+            <text class="title">{{item.title}}</text>
+            <text wx:if="{{item.done === true}}" class="tag ok">答对</text>
+            <text wx:elif="{{item.done === false}}" class="tag bad">答错</text>
+          </view>
+          <text class="tiny muted meta">{{item.post || '全员'}} · {{item.level === 'high' ? '重大' : item.level === 'low' ? '一般' : '较重'}}</text>
+        </view>
+      </view>
+    </view>
+  </block>
+
+  <block wx:elif="{{cur}}">
+    <view class="wrap">
+      <image class="big" src="{{cur.image}}" mode="widthFix" />
+      <view class="card">
+        <text class="bold">{{cur.title}}</text>
+        <view class="tiny muted" style="margin-top:8rpx">先看照片，再选最符合的判断</view>
+      </view>
+
+      <view
+        class="card opt {{choice === index ? 'picked' : ''}} {{result && index === result.answer ? 'right' : ''}} {{result && choice === index && !result.correct ? 'wrong' : ''}}"
+        wx:for="{{cur.options}}"
+        wx:key="index"
+        data-i="{{index}}"
+        bindtap="pick"
+      >
+        <text class="key">{{letters[index]}}.</text>
+        <text class="text">{{item}}</text>
+      </view>
+
+      <view wx:if="{{result}}" class="card result {{result.correct ? 'ok' : 'bad'}}">
+        <text class="bold {{result.correct ? 'ok-t' : 'bad-t'}}">{{result.correct ? '答对了' : '答错了'}}</text>
+        <view class="tiny muted" style="margin-top:8rpx">正确答案：{{letters[result.answer]}}</view>
+        <view wx:if="{{result.analysis}}" class="tiny" style="margin-top:12rpx;line-height:1.8">{{result.analysis}}</view>
+      </view>
+
+      <button wx:if="{{!result}}" class="btn-main" bindtap="submit">提交判断</button>
+      <button wx:else class="btn-main" bindtap="back">继续练</button>
+    </view>
+  </block>
+</view>

@@ -6,13 +6,22 @@ import { fmtTime, pct } from '../../shared/format'
 
 const router = useRouter()
 const data = ref(null)
+const learn = ref(null)
+const wrong = ref(null)
 const loading = ref(true)
 const refreshedAt = ref('')
 
 async function load() {
   loading.value = true
   try {
-    data.value = await api.get('/api/v1/dashboard')
+    const [d, lr, wr] = await Promise.all([
+      api.get('/api/v1/dashboard'),
+      api.get('/api/v1/reports/learning').catch(() => null),
+      api.get('/api/v1/reports/wrong', { limit: 5 }).catch(() => null),
+    ])
+    data.value = d
+    learn.value = lr
+    wrong.value = wr
     refreshedAt.value = fmtTime(new Date())
   } finally {
     loading.value = false
@@ -116,6 +125,27 @@ const metrics = computed(() => {
     </div>
 
     <div class="panel" style="margin-top: 16px">
+      <h2 class="panel-title">按岗位学习情况</h2>
+      <el-table :data="learn?.by_post || []" size="small">
+        <el-table-column prop="group" label="岗位" min-width="140" />
+        <el-table-column prop="users" label="人数" width="80" />
+        <el-table-column prop="completed" label="完成人次" width="100" />
+        <el-table-column prop="hours" label="学时" width="80" />
+      </el-table>
+      <div v-if="!(learn?.by_post || []).length" class="muted">暂无学习记录</div>
+    </div>
+
+    <div class="panel" style="margin-top: 16px">
+      <h2 class="panel-title">薄弱点 Top 5（错题最多）</h2>
+      <div v-for="(w, i) in wrong?.rows || []" :key="w.question_id" class="weak-row">
+        <span class="weak-idx">{{ i + 1 }}</span>
+        <span class="weak-stem">{{ w.stem }}</span>
+        <span class="muted">{{ w.job || '通用' }} · 错 {{ w.times }} 次 / {{ w.users }} 人</span>
+      </div>
+      <div v-if="!(wrong?.rows || []).length" class="muted">暂无错题数据</div>
+    </div>
+
+    <div class="panel" style="margin-top: 16px">
       <h2 class="panel-title">口径说明</h2>
       <dl class="kv">
         <dt>学习完成率</dt>
@@ -128,3 +158,31 @@ const metrics = computed(() => {
     </div>
   </div>
 </template>
+
+<style scoped>
+.weak-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+  border-bottom: 1px dashed #e5ded0;
+  font-size: 13px;
+}
+.weak-idx {
+  width: 20px;
+  height: 20px;
+  border: 1px solid #a5311f;
+  color: #a5311f;
+  text-align: center;
+  line-height: 18px;
+  font-size: 12px;
+  flex: 0 0 20px;
+}
+.weak-stem {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+</style>

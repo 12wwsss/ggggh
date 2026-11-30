@@ -35,6 +35,7 @@ const routes = [
   { path: '/todos', name: 'todos', component: () => import('./views/Todos.vue'), meta: { title: '待办' } },
   { path: '/training', name: 'training', component: () => import('./views/Training.vue'), meta: { title: '新员工带培' } },
   { path: '/wrong', name: 'wrong', component: () => import('./views/Wrong.vue'), meta: { title: '错题本' } },
+  { path: '/drill', name: 'drill', component: () => import('./views/Drill.vue'), meta: { title: '隐患辨识训练' } },
   { path: '/risks', name: 'risks', component: () => import('./views/Risks.vue'), meta: { title: '岗位风险' } },
   { path: '/me', name: 'me', component: () => import('./views/Me.vue'), meta: { tab: true, title: '我的' } },
   { path: '/:pathMatch(.*)*', redirect: '/' },

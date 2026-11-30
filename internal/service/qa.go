@@ -263,6 +263,7 @@ func (s *Service) ask(ctx context.Context, user *model.User, question, query, ip
 	if err != nil && err != vector.ErrEmptyIndex {
 		return nil, err
 	}
+	hits = s.filterHitsByPost(ctx, user, hits)
 	res.HitCount = len(hits)
 	if len(hits) > 0 {
 		res.TopScore = hits[0].Score
@@ -477,4 +478,44 @@ func contentKey(s string) uint64 {
 	h := fnv.New64a()
 	_, _ = h.Write([]byte(strings.Join(strings.Fields(s), "")))
 	return h.Sum64()
+}
+
+// filterHitsByPost 按文档的适用岗位过滤检索结果：管理员/安全科看全部，
+// 普通员工只看「全员可见 + 本岗位」的制度，避免跨岗位误答。
+func (s *Service) filterHitsByPost(ctx context.Context, user *model.User, hits []Retrieved) []Retrieved {
+	if len(hits) == 0 || user == nil {
+		return hits
+	}
+	if user.Role == model.RoleAdmin || user.Role == model.RoleSafety {
+		return hits
+	}
+	post := strings.TrimSpace(user.Post)
+	if post == "" && user.ID > 0 {
+		if u, err := s.Store.GetUserByID(ctx, user.ID); err == nil {
+			post = strings.TrimSpace(u.Post)
+		}
+	}
+	if post == "" {
+		return hits
+	}
+	seen := map[int64]bool{}
+	ids := make([]int64, 0, len(hits))
+	for _, h := range hits {
+		if !seen[h.DocID] {
+			seen[h.DocID] = true
+			ids = append(ids, h.DocID)
+		}
+	}
+	scopes, err := s.Store.DocPosts(ctx, ids)
+	if err != nil {
+		return hits
+	}
+	out := make([]Retrieved, 0, len(hits))
+	for _, h := range hits {
+		sc := strings.TrimSpace(scopes[h.DocID])
+		if sc == "" || sc == post {
+			out = append(out, h)
+		}
+	}
+	return out
 }

@@ -9,7 +9,8 @@ import (
 
 const sqlDocCols = `d.id, d.title, d.category, coalesce(d.source_name,''), d.file_size,
 	coalesce(d.sha256,''), d.status, d.version, d.chunk_count, d.uploader_id,
-	coalesce(u.name,''), coalesce(d.error_msg,''), d.created_at, d.updated_at, d.published_at`
+	coalesce(u.name,''), coalesce(d.error_msg,''), d.created_at, d.updated_at, d.published_at,
+	coalesce(d.post,'')`
 
 const sqlDocFrom = ` from doc d left join org_user u on u.id = d.uploader_id `
 
@@ -17,9 +18,9 @@ const sqlDocFrom = ` from doc d left join org_user u on u.id = d.uploader_id `
 func (s *Store) CreateDoc(ctx context.Context, d *model.Doc) (int64, error) {
 	var id int64
 	err := s.pool.QueryRow(ctx, `insert into doc
-		(title, category, source_name, stored_path, file_size, sha256, status, uploader_id, error_msg)
-		values ($1,$2,$3,$4,$5,$6,$7,$8,nullif($9,'')) returning id`,
-		d.Title, d.Category, d.SourceName, d.SourceName, d.FileSize, d.SHA256, d.Status, d.UploaderID, d.ErrorMsg).Scan(&id)
+		(title, category, source_name, stored_path, file_size, sha256, status, uploader_id, error_msg, post)
+		values ($1,$2,$3,$4,$5,$6,$7,$8,nullif($9,''),$10) returning id`,
+		d.Title, d.Category, d.SourceName, d.SourceName, d.FileSize, d.SHA256, d.Status, d.UploaderID, d.ErrorMsg, d.Post).Scan(&id)
 	return id, wrapErr("写入文档", err)
 }
 
@@ -29,7 +30,7 @@ func (s *Store) GetDoc(ctx context.Context, id int64) (*model.Doc, error) {
 	var d model.Doc
 	err := row.Scan(&d.ID, &d.Title, &d.Category, &d.SourceName, &d.FileSize, &d.SHA256,
 		&d.Status, &d.Version, &d.ChunkCount, &d.UploaderID, &d.Uploader, &d.ErrorMsg,
-		&d.CreatedAt, &d.UpdatedAt, &d.PublishedAt)
+		&d.CreatedAt, &d.UpdatedAt, &d.PublishedAt, &d.Post)
 	if isNoRows(err) {
 		return nil, ErrNotFound
 	}
@@ -55,7 +56,7 @@ func (s *Store) ListDocs(ctx context.Context, status, keyword string, limit, off
 		var d model.Doc
 		if err := rows.Scan(&d.ID, &d.Title, &d.Category, &d.SourceName, &d.FileSize, &d.SHA256,
 			&d.Status, &d.Version, &d.ChunkCount, &d.UploaderID, &d.Uploader, &d.ErrorMsg,
-			&d.CreatedAt, &d.UpdatedAt, &d.PublishedAt, &total); err != nil {
+			&d.CreatedAt, &d.UpdatedAt, &d.PublishedAt, &d.Post, &total); err != nil {
 			return nil, 0, err
 		}
 		out = append(out, d)
@@ -263,6 +264,28 @@ func (s *Store) LoadEmbeddings(ctx context.Context) ([]EmbeddedChunk, error) {
 			return nil, err
 		}
 		out = append(out, e)
+	}
+	return out, rows.Err()
+}
+
+// DocPosts 批量取文档的适用岗位，用于检索时按岗位过滤。
+func (s *Store) DocPosts(ctx context.Context, ids []int64) (map[int64]string, error) {
+	out := map[int64]string{}
+	if len(ids) == 0 {
+		return out, nil
+	}
+	rows, err := s.pool.Query(ctx, `select id, coalesce(post,'') from doc where id = any($1)`, ids)
+	if err != nil {
+		return out, wrapErr("查询文档岗位", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id int64
+		var post string
+		if err := rows.Scan(&id, &post); err != nil {
+			return out, err
+		}
+		out[id] = post
 	}
 	return out, rows.Err()
 }

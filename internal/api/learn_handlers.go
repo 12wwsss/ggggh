@@ -22,7 +22,13 @@ func (s *Server) listLearnItems(c *gin.Context) {
 	if sc := scopeOf(c); sc != "all" && cl.DeptID > 0 {
 		dept = &cl.DeptID
 	}
-	list, total, err := s.Store.ListLearnItems(c.Request.Context(), status, dept, size, offset)
+	post := ""
+	if cl := claims(c); cl.Role != model.RoleAdmin && cl.Role != model.RoleSafety {
+		if u, err := s.Store.GetUserByID(c.Request.Context(), cl.UserID); err == nil {
+			post = u.Post
+		}
+	}
+	list, total, err := s.Store.ListLearnItems(c.Request.Context(), status, dept, post, size, offset)
 	if err != nil {
 		fail(c, http.StatusInternalServerError, "查询学习条目失败")
 		return

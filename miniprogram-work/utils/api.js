@@ -330,7 +330,16 @@ function saveProfile(payload) {
   return request('/api/profile', payload)
 }
 
+function drills() {
+  return request('/api/drills', {}, 'GET')
+}
+
+function drillAnswer(id, choice) {
+  return request('/api/drill/answer', { id: id, choice: choice })
+}
+
 module.exports = {
+  drills, drillAnswer,
   wxLogin, login, firstPassword, me, media, absUrl, options, questionGroups, practiceGroups, jobQuestions, employeeSummary, learnRead, risks, learnItems, learnItemDetail, learnProgress, wrongList, wrongSet, examRecords, examReview, faq, examList, examStart, examSubmit,
   culture, cultureFeed, profile, saveProfile,
   chat, submitQuiz, health,

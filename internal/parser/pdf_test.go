@@ -54,3 +54,19 @@ func TestPDFLinesSplitIntoClauses(t *testing.T) {
 		t.Errorf("折行未并回第一条: %q", chunks[0].Content)
 	}
 }
+
+func TestNeedOCR(t *testing.T) {
+	if !needOCR("煤矿安全规程") {
+		t.Fatal("文字层很少时应判为需要 OCR")
+	}
+	long := ""
+	for i := 0; i < 100; i++ {
+		long += "安"
+	}
+	if needOCR(long) {
+		t.Fatal("正常文字层不应触发 OCR")
+	}
+	if !needOCR("") {
+		t.Fatal("空文本必须触发 OCR")
+	}
+}

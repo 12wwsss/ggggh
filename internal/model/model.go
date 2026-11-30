@@ -87,6 +87,8 @@ type Doc struct {
 	CreatedAt   time.Time  `json:"created_at"`
 	UpdatedAt   time.Time  `json:"updated_at"`
 	PublishedAt *time.Time `json:"published_at,omitempty"`
+	// Post 是适用岗位；空字符串表示全员可见。
+	Post string `json:"post"`
 }
 
 // Chunk 条款切片。

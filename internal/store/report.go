@@ -16,12 +16,22 @@ type LearningRow struct {
 	LastAt    string `json:"last_at"`
 }
 
+// GroupLearnRow 按岗位/区队聚合的学习情况。
+type GroupLearnRow struct {
+	Group     string `json:"group"`
+	Users     int    `json:"users"`
+	Completed int    `json:"completed"`
+	Hours     int    `json:"hours"`
+}
+
 // LearningReport 学习档案报表。
 type LearningReport struct {
-	Rows      []LearningRow `json:"rows"`
-	Users     int           `json:"users"`
-	Items     int           `json:"items"`
-	Completed int           `json:"completed"`
+	Rows      []LearningRow   `json:"rows"`
+	ByPost    []GroupLearnRow `json:"by_post"`
+	ByDept    []GroupLearnRow `json:"by_dept"`
+	Users     int             `json:"users"`
+	Items     int             `json:"items"`
+	Completed int             `json:"completed"`
 }
 
 // LearningReport 按人统计学习完成情况。
@@ -51,7 +61,38 @@ func (s *Store) LearningReport(ctx context.Context, deptID *int64) (*LearningRep
 	}
 	rep.Users = len(rep.Rows)
 	_ = s.pool.QueryRow(ctx, `select count(*) from learn_item where status='published'`).Scan(&rep.Items)
+	rep.ByPost = s.groupLearn(ctx, deptID, "post")
+	rep.ByDept = s.groupLearn(ctx, deptID, "dept")
 	return rep, rows.Err()
+}
+
+// groupLearn 按岗位或区队聚合学习完成情况。
+func (s *Store) groupLearn(ctx context.Context, deptID *int64, by string) []GroupLearnRow {
+	key := "coalesce(nullif(u.post,''),'未填岗位')"
+	if by == "dept" {
+		key = "coalesce(d.name,'未分部门')"
+	}
+	q := `select ` + key + ` as g, count(distinct u.id),
+		count(r.id) filter (where r.status='completed'),
+		coalesce(sum(r.duration_sec),0)/3600
+		from org_user u left join learn_record r on r.user_id=u.id
+		left join org_dept d on d.id=u.dept_id
+		where u.status='active' and ($1::bigint is null or u.dept_id=$1)
+		group by 1 order by 3 desc`
+	rows, err := s.pool.Query(ctx, q, deptID)
+	if err != nil {
+		return []GroupLearnRow{}
+	}
+	defer rows.Close()
+	out := []GroupLearnRow{}
+	for rows.Next() {
+		var r GroupLearnRow
+		if err := rows.Scan(&r.Group, &r.Users, &r.Completed, &r.Hours); err != nil {
+			return out
+		}
+		out = append(out, r)
+	}
+	return out
 }
 
 // WrongRow 错题统计一行。

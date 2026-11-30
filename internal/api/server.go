@@ -99,6 +99,9 @@ func New(cfg *config.Config, st *store.Store, svc *service.Service, mgr *auth.Ma
 	compat.POST("/quiz", s.compatQuizSubmit)
 	compat.GET("/qgroups", s.compatQuestionGroups)
 	compat.GET("/questions", s.compatQuestionBank)
+	compat.GET("/drills", s.compatDrills)
+	compat.POST("/drill/answer", s.compatAnswerDrill)
+
 	compat.GET("/exams", s.compatExamList)
 	compat.POST("/exam/start", s.compatExamStart)
 	compat.POST("/exam/submit", s.compatExamSubmit)
@@ -233,6 +236,12 @@ func New(cfg *config.Config, st *store.Store, svc *service.Service, mgr *auth.Ma
 	// （qa 在权限矩阵里是只读资源，之前 qa:write 被清理后全员提问返回 403）。
 	authed.POST("/qa/ask", s.ask)
 	authed.POST("/qa/search", s.require("qa", "read"), s.search)
+	authed.GET("/drills", s.listDrills)
+	authed.POST("/drills", s.require("drill", "write"), s.createDrill)
+	authed.PUT("/drills/:id", s.require("drill", "write"), s.updateDrill)
+	authed.DELETE("/drills/:id", s.require("drill", "write"), s.deleteDrill)
+	authed.POST("/drills/:id/answer", s.answerDrill)
+
 	authed.POST("/qa/transfer", s.transferToHuman)
 	authed.GET("/qa/tickets", s.listQaTickets)
 	authed.GET("/qa/tickets/mine", s.myQaTickets)

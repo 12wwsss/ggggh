@@ -15,7 +15,8 @@ const query = reactive({ page: 1, page_size: 20, status: '', keyword: '' })
 
 const uploadVisible = ref(false)
 const uploading = ref(false)
-const uploadForm = reactive({ title: '', category: '规程', file: null, force: false })
+const uploadForm = reactive({ title: '', category: '规程', post: '', file: null, force: false })
+const postOptions = ref([])
 
 async function load() {
   loading.value = true
@@ -30,7 +31,15 @@ async function load() {
   }
 }
 
-onMounted(load)
+onMounted(async () => {
+  load()
+  try {
+    const data = await api.get('/api/v1/posts')
+    postOptions.value = (data.list || data || []).filter((p) => p.status !== 'disabled')
+  } catch {
+    postOptions.value = []
+  }
+})
 
 function onFileChange(file) {
   uploadForm.file = file.raw
@@ -46,6 +55,7 @@ async function submitUpload() {
   try {
     const res = await api.upload('/api/v1/docs', uploadForm.file, {
       title: uploadForm.title,
+      post: uploadForm.post || '',
       category: uploadForm.category,
       force: String(uploadForm.force),
     })
@@ -137,6 +147,9 @@ async function remove(row) {
       <el-table-column prop="id" label="ID" width="64" />
       <el-table-column prop="title" label="标题" min-width="220" show-overflow-tooltip />
       <el-table-column prop="category" label="分类" width="100" />
+      <el-table-column label="适用岗位" width="120">
+        <template #default="{ row }">{{ row.post || '全员' }}</template>
+      </el-table-column>
       <el-table-column label="状态" width="100">
         <template #default="{ row }">
           <SealStamp
@@ -201,6 +214,12 @@ async function remove(row) {
         </el-form-item>
         <el-form-item label="分类">
           <el-input v-model="uploadForm.category" placeholder="规程 / 制度 / 操作规程 / 事故案例 / FAQ" />
+        </el-form-item>
+        <el-form-item label="适用岗位">
+          <el-select v-model="uploadForm.post" clearable placeholder="全员可见" style="width: 100%">
+            <el-option label="全员可见" value="" />
+            <el-option v-for="p in postOptions" :key="p.id" :label="p.name" :value="p.name" />
+          </el-select>
         </el-form-item>
         <el-form-item label="去重">
           <el-switch v-model="uploadForm.force" active-text="强制重新入库" inactive-text="相同内容复用已有文档" />

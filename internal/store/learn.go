@@ -10,12 +10,13 @@ import (
 // ---------- 学习条目 ----------
 
 // ListLearnItems 分页查询学习条目。
-func (s *Store) ListLearnItems(ctx context.Context, status string, deptID *int64, limit, offset int) ([]model.LearnItem, int, error) {
+func (s *Store) ListLearnItems(ctx context.Context, status string, deptID *int64, post string, limit, offset int) ([]model.LearnItem, int, error) {
 	rows, err := s.pool.Query(ctx, `select id, title, category, coalesce(post,''), dept_id, content,
 		clause_refs, doc_id, sort, status, required, created_at, count(*) over() as total
 		from learn_item
 		where ($1='' or status=$1) and ($2::bigint is null or dept_id is null or dept_id=$2)
-		order by sort, id limit $3 offset $4`, status, deptID, limit, offset)
+		  and ($5='' or coalesce(post,'')='' or post=$5)
+		order by sort, id limit $3 offset $4`, status, deptID, limit, offset, post)
 	if err != nil {
 		return nil, 0, wrapErr("查询学习条目", err)
 	}

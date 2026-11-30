@@ -358,7 +358,11 @@ func (s *Server) compatLearnItems(c *gin.Context) {
 	if u.DeptID != nil {
 		dept = u.DeptID
 	}
-	list, _, err := s.Store.ListLearnItems(c.Request.Context(), "published", dept, 100, 0)
+	post := ""
+	if u.Role != model.RoleAdmin && u.Role != model.RoleSafety {
+		post = u.Post
+	}
+	list, _, err := s.Store.ListLearnItems(c.Request.Context(), "published", dept, post, 100, 0)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"ok": false, "message": "学习清单加载失败"})
 		return

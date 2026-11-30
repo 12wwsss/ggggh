@@ -531,6 +531,7 @@ async function main() {
     ['/risks', '岗位风险', '员工端岗位风险可打开', 'employee-risks.png'],
     ['/todos', '待办', '员工端待办可打开', 'employee-todos.png'],
     ['/practice', '练题', '员工端练题可打开', 'employee-practice.png'],
+    ['/drill', '隐患辨识训练', '员工端辨识训练可打开', 'employee-drill.png'],
     ['/issues/new', '现场照片', '上报页支持照片与地点', 'employee-issue-new.png'],
     ['/settings', '帮助与设置', '员工端帮助与设置可打开', 'employee-settings.png'],
   ]) {

@@ -20,6 +20,7 @@ const routes = [
       { path: 'content', name: 'content', component: () => import('./views/Content.vue'), meta: { title: '安全文化内容' } },
       { path: 'media', name: 'media', component: () => import('./views/Media.vue'), meta: { title: '视频资料' } },
       { path: 'risks', name: 'risks', component: () => import('./views/Risks.vue'), meta: { title: '岗位风险' } },
+      { path: 'drills', name: 'drills', component: () => import('./views/Drills.vue'), meta: { title: '隐患辨识训练' } },
       { path: 'training', name: 'training', component: () => import('./views/Training.vue'), meta: { title: '新员工带培' } },
       { path: 'issues', name: 'issues', component: () => import('./views/Issues.vue'), meta: { title: '问题受理与闭环' } },
       { path: 'org', name: 'org', component: () => import('./views/Org.vue'), meta: { title: '组织与权限' } },

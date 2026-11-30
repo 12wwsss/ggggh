@@ -16,7 +16,7 @@ func (s *Store) FindDocBySHA(ctx context.Context, sha string) (*model.Doc, error
 	var d model.Doc
 	err := row.Scan(&d.ID, &d.Title, &d.Category, &d.SourceName, &d.FileSize, &d.SHA256,
 		&d.Status, &d.Version, &d.ChunkCount, &d.UploaderID, &d.Uploader, &d.ErrorMsg,
-		&d.CreatedAt, &d.UpdatedAt, &d.PublishedAt)
+		&d.CreatedAt, &d.UpdatedAt, &d.PublishedAt, &d.Post)
 	if isNoRows(err) {
 		return nil, ErrNotFound
 	}

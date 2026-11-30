@@ -65,7 +65,7 @@ func (s *Service) EnsureDirs() error {
 // 按内容 sha256 去重：同一份文件重复上传时直接复用已有文档（解析失败的除外），
 // 避免同一条款出现多份副本抢检索排名；force=true 可强制重新入库。
 func (s *Service) UploadDoc(ctx context.Context, filename string, src io.Reader, size int64,
-	title, category string, uploaderID int64, force bool) (*model.Doc, bool, error) {
+	title, category, post string, uploaderID int64, force bool) (*model.Doc, bool, error) {
 
 	ext := strings.ToLower(filepath.Ext(filename))
 	if ext == "" {
@@ -126,6 +126,7 @@ func (s *Service) UploadDoc(ctx context.Context, filename string, src io.Reader,
 	doc := &model.Doc{
 		Title:      title,
 		Category:   category,
+		Post:       post,
 		SourceName: path,
 		FileSize:   n,
 		SHA256:     sha,

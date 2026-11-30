@@ -49,7 +49,7 @@ func (s *Server) uploadDoc(c *gin.Context) {
 	cl := claims(c)
 	force := c.PostForm("force") == "true"
 	doc, reused, err := s.Svc.UploadDoc(c.Request.Context(), file.Filename, src, file.Size,
-		c.PostForm("title"), c.PostForm("category"), cl.UserID, force)
+		c.PostForm("title"), c.PostForm("category"), c.PostForm("post"), cl.UserID, force)
 	if err != nil {
 		fail(c, http.StatusBadRequest, err.Error())
 		return

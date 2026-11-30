@@ -9,6 +9,7 @@ function buildMenus(best, wrongCount, quizCount, s, contact, manager, hasTrainin
   const target = sum.targetHours || 72
   const list = [
     { t: '考试与练习', ch: '考', sub: best > 0 ? `最好 ${best} 分 · 已考 ${quizCount} 次` : '在线考试 · 交卷锁定', c: '#E5484D', bg: '#FDECEC', path: '/pages/exam/exam' },
+    { t: '隐患辨识训练', ch: '辨', sub: '看图找隐患 · 答完看解析', c: '#7C3AED', bg: '#F1EBFD', path: '/pages/drill/drill' },
     { t: '错题集', ch: '错', sub: wrongCount ? `${wrongCount} 道待巩固 · 答对自动移出` : '答错自动收录 · 按岗位筛选', c: '#A97900', bg: '#FFF3C4', path: '/pages/wrong/wrong' },
     { t: '学习档案', ch: '学', sub: `学时 ${hours} / ${target}` + (sum.qualified ? ' · 已达标' : ''), c: '#2E6BE6', bg: '#EAF0FD', path: '/pages/study/study' },
     { t: '我的上报', ch: '报', sub: pending ? pending + ' 条待闭环' : '上报隐患 · 查看进度', c: '#F79009', bg: '#FFF6E5', path: '/pages/issue/issue' },

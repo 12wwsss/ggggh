@@ -441,6 +441,35 @@ func main() {
 		}
 	}
 
+	// 隐患辨识训练：建题 → 本岗位可见 → 员工列表不泄漏答案 → 作答判分 → 小程序进度
+	code, dres := admin.call("POST", "/api/v1/drills", map[string]any{
+		"title": "自测-端头支护辨识", "image_url": "/uploads/demo.jpg",
+		"options": []string{"没有隐患", "棚梁未架、空顶作业", "支护完好"}, "answer": 1,
+		"analysis": "端头空顶必须架棚。", "post": "采煤机司机", "level": "high", "status": "published",
+	})
+	drillID := int64(num(dres["id"]))
+	check(code == http.StatusOK && drillID > 0, "可创建隐患辨识题")
+	if drillID > 0 {
+		code, dl := worker.call("GET", "/api/v1/drills?page_size=50", nil)
+		found, leaked := false, false
+		for _, it := range asList(dl) {
+			if m, ok := it.(map[string]any); ok && int64(num(m["id"])) == drillID {
+				found = true
+				if int64(num(m["answer"])) >= 0 || str(m["analysis"]) != "" {
+					leaked = true
+				}
+			}
+		}
+		check(code == http.StatusOK && found, "本岗位能看到辨识题")
+		check(!leaked, "员工列表不泄漏答案与解析")
+		code, ans := worker.call("POST", fmt.Sprintf("/api/v1/drills/%d/answer", drillID), map[string]any{"choice": 1})
+		check(code == http.StatusOK && ans["correct"] == true, "辨识题答对判分正确")
+		code, ans = worker.call("POST", fmt.Sprintf("/api/v1/drills/%d/answer", drillID), map[string]any{"choice": 0})
+		check(code == http.StatusOK && ans["correct"] == false, "辨识题答错判分正确")
+		code, cl := worker.raw("GET", "/api/drills")
+		check(code == http.StatusOK && strings.Contains(cl, "自测-端头支护辨识"), "小程序辨识列表返回题目")
+	}
+
 	// 试卷按岗位发放：本岗位能开考，别的岗位 403，列表也不出现
 	qb := mustGet("/api/questions?all=1&count=3", admin.token)
 	qids := []any{}
@@ -569,7 +598,8 @@ func main() {
 	section("S6 学习、小测、宣贯、考试")
 	_, items := worker.call("GET", "/api/v1/learn/items", nil)
 	itemList := asList(items)
-	check(len(itemList) >= 4, fmt.Sprintf("学习条目 %d 条", len(itemList)))
+	// 学习清单按岗位过滤：员工只看到「通用 + 本岗位」，不再是全矿全量
+	check(len(itemList) >= 1, fmt.Sprintf("学习条目 %d 条（岗位过滤后）", len(itemList)))
 	if len(itemList) > 0 {
 		itemID := int64(num(itemList[0].(map[string]any)["id"]))
 		code, rec := worker.call("POST", fmt.Sprintf("/api/v1/learn/items/%d/progress", itemID),
@@ -578,8 +608,8 @@ func main() {
 
 		_, qs := worker.call("GET", fmt.Sprintf("/api/v1/quiz/items/%d/questions", itemID), nil)
 		qlist := asList(qs)
-		check(len(qlist) >= 2, "小测题目可获取")
-		if len(qlist) >= 2 {
+		check(len(qlist) >= 1, "小测题目可获取")
+		if len(qlist) >= 1 {
 			check(str(qlist[0].(map[string]any)["answer"]) == "", "员工端题目不含答案")
 			answers := map[string]string{}
 			for _, q := range qlist {
@@ -665,6 +695,8 @@ func main() {
 	code, atts := worker.raw("GET", fmt.Sprintf("/api/v1/issues/%d/attachments", issueID))
 	check(code == http.StatusOK && strings.Contains(atts, "site.png"), "详情能看到现场照片")
 
+	_, learnRep := admin.call("GET", "/api/v1/reports/learning", nil)
+	check(len(asList(map[string]any{"list": learnRep["by_post"]})) > 0, "学习报表按岗位分组")
 	_, issueRep := admin.call("GET", "/api/v1/reports/issues?days=14", nil)
 	wantPost := userPost
 	if wantPost == "" {
