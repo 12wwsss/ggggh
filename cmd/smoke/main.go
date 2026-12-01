@@ -441,6 +441,12 @@ func main() {
 		}
 	}
 
+	// 兼容层统一鉴权：匿名不能拿题库/统计，健康检查仍公开
+	code, _ = callRaw("GET", "/api/questions?count=1", "", nil)
+	check(code == http.StatusUnauthorized, "匿名访问兼容层被拒")
+	code, _ = callRaw("GET", "/api/health", "", nil)
+	check(code == http.StatusOK, "健康检查匿名可访问")
+
 	// 隐患辨识训练：建题 → 本岗位可见 → 员工列表不泄漏答案 → 作答判分 → 小程序进度
 	drillImg := "/uploads/demo.jpg"
 	_, upImg := callRaw("POST", "/api/upload", admin.token, map[string]any{
@@ -608,7 +614,22 @@ func main() {
 	// 学习清单按岗位过滤：员工只看到「通用 + 本岗位」，不再是全矿全量
 	check(len(itemList) >= 1, fmt.Sprintf("学习条目 %d 条（岗位过滤后）", len(itemList)))
 	if len(itemList) > 0 {
-		itemID := int64(num(itemList[0].(map[string]any)["id"]))
+		// 选一条带小测题的条目（历史/自检数据里可能有没有题的条目）
+		itemID := int64(0)
+		for _, it := range itemList {
+			cand := int64(num(it.(map[string]any)["id"]))
+			if cand <= 0 {
+				continue
+			}
+			_, qq := worker.call("GET", fmt.Sprintf("/api/v1/quiz/items/%d/questions", cand), nil)
+			if itemID == 0 {
+				itemID = cand
+			}
+			if len(asList(qq)) > 0 {
+				itemID = cand
+				break
+			}
+		}
 		code, rec := worker.call("POST", fmt.Sprintf("/api/v1/learn/items/%d/progress", itemID),
 			map[string]any{"progress": 100, "duration_sec": 300})
 		check(code == http.StatusOK && rec["status"] == "completed", "学习进度完成")

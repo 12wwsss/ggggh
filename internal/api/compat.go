@@ -950,6 +950,33 @@ func (s *Server) compatMe(c *gin.Context) {
 }
 
 // compatCurrentUser 从 Bearer 令牌解析当前用户；无令牌或无效返回 nil。
+// compatAuthGuard 给 /api 兼容层统一加登录校验。
+// 只有健康检查和登录本身放行；其余接口一律要求有效令牌，
+// 避免未登录直接拿到题库（含答案）、学习统计等数据。
+func (s *Server) compatAuthGuard() gin.HandlerFunc {
+	public := map[string]bool{
+		"/api/health":         true,
+		"/api/login":          true,
+		"/api/password/first": true,
+	}
+	return func(c *gin.Context) {
+		if public[c.Request.URL.Path] {
+			c.Next()
+			return
+		}
+		h := c.GetHeader("Authorization")
+		if !strings.HasPrefix(h, "Bearer ") {
+			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"ok": false, "message": "请先登录"})
+			return
+		}
+		if _, err := s.Auth.Parse(strings.TrimPrefix(h, "Bearer ")); err != nil {
+			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"ok": false, "message": "登录已过期，请重新登录"})
+			return
+		}
+		c.Next()
+	}
+}
+
 func (s *Server) compatCurrentUser(c *gin.Context) *model.User {
 	h := c.GetHeader("Authorization")
 	if !strings.HasPrefix(h, "Bearer ") {

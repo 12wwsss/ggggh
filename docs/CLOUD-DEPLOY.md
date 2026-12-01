@@ -95,6 +95,18 @@ server {
     proxy_read_timeout 180s;           # 问答最长等待
     proxy_send_timeout 180s;
 
+    # 运维指标不对公网开放（内网按需放行）
+    location = /metrics {
+        allow 127.0.0.1;
+        allow 192.168.0.0/16;
+        deny all;
+    }
+    location = /readyz {
+        allow 127.0.0.1;
+        allow 192.168.0.0/16;
+        deny all;
+    }
+
     location / {
         proxy_pass http://127.0.0.1:8080;
         proxy_set_header Host $host;
