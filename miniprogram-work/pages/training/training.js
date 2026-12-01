@@ -32,11 +32,22 @@ Page({
 
   onLoad() {
     this.setData({ period: nowPeriod() })
+    this._skipShow = true
     this.fetch()
+  },
+
+  onShow() {
+    if (this._skipShow) {
+      this._skipShow = false
+      return
+    }
+    // 培训员刚补的小结/阶段确认，切回来能看到；保存中不打断
+    if (this._loaded && !this.data.saving && !this.data.stageBusy) this.fetch()
   },
 
   fetch() {
     this.setData({ loading: true, err: '' })
+    this._loaded = true
     api.training().then(res => {
       const plans = res.plans || []
       const labels = plans.map(planLabel)

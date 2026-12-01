@@ -22,6 +22,15 @@ Page({
     detail: []
   },
 
+  onShow() {
+    if (this._skipShow) {
+      this._skipShow = false
+      return
+    }
+    // 列表页切回来时重新拉试卷：后台刚发布的卷子不用退出重进
+    if (this._loaded && this.data.mode === 'list') this.load()
+  },
+
   onLoad(options) {
     this.pendingExamId = options && options.id ? decodeURIComponent(options.id) : ''
     const saved = wx.getStorageSync('workerJob') || ''
@@ -31,6 +40,7 @@ Page({
     api.options().then(o => {
       this.setData({ jobOptions: (o.jobs || []).slice() })
     }).catch(() => {})
+    this._skipShow = true
     this.load()
   },
 
@@ -55,6 +65,7 @@ Page({
     this.setData({ loading: true, err: '' })
     api.examList().then(res => {
       this.setData({ exams: res.items || [], loading: false })
+      this._loaded = true
       this.mark()
       if (this.pendingExamId) {
         const id = this.pendingExamId
@@ -63,6 +74,7 @@ Page({
       }
     }).catch(e => {
       this.setData({ loading: false, err: e.message })
+      this._loaded = true
     })
   },
 

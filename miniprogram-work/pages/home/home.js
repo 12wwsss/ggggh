@@ -60,7 +60,7 @@ Page({
       }).catch(() => {})
     }
     // onLoad 已经拉过一次，5 秒内不重复拉，避免两个 load 并行把 loading 卡住
-    if (!this._lastLoadAt || Date.now() - this._lastLoadAt > 5000) this.load()
+    if (!this._lastLoadAt || Date.now() - this._lastLoadAt > 1000) this.load()
   },
 
   onPullDownRefresh() {
