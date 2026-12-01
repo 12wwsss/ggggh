@@ -26,7 +26,17 @@ Page({
   },
 
   onLoad() {
+    this._skipShow = true
     this.fetch()
+  },
+
+  onShow() {
+    // 处理完返回列表要看到最新状态；首次进入由 onLoad 负责
+    if (this._skipShow) {
+      this._skipShow = false
+      return
+    }
+    if (!this.data.loading) this.fetch()
   },
 
   onPullDownRefresh() {

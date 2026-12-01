@@ -16,6 +16,16 @@ Page({
 
   onLoad() {
     this.all = []
+    this._skipShow = true
+    this.fetch()
+  },
+
+  onShow() {
+    // 从详情/其它页返回时也刷新；首次进入由 onLoad 负责，不重复请求
+    if (this._skipShow) {
+      this._skipShow = false
+      return
+    }
     this.fetch()
   },
 
