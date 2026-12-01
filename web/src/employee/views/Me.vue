@@ -13,14 +13,20 @@ const newPassword = ref('')
 const busy = ref(false)
 const large = useLarge()
 const summary = ref(null)
+const contact = ref('')
 
 onMounted(async () => {
-  try {
-    summary.value = await api.get('/api/employee/summary')
-  } catch {
-    summary.value = null
-  }
+  const [sum, opts] = await Promise.all([
+    api.get('/api/employee/summary').catch(() => null),
+    api.get('/api/options').catch(() => null),
+  ])
+  summary.value = sum
+  contact.value = (opts && opts.contact) || ''
 })
+
+function callSafety() {
+  if (contact.value) window.location.href = 'tel:' + contact.value
+}
 const isLeader = ['admin', 'dept_leader', 'safety'].includes((getUser() || {}).role)
 
 async function changePassword() {
@@ -99,10 +105,13 @@ async function logout() {
         <van-cell title="待办" is-link @click="router.push('/todos')" />
         <van-cell title="消息中心" is-link @click="router.push('/messages')" />
         <van-cell title="新员工带培" is-link @click="router.push('/training')" />
+        <van-cell title="在线考试" is-link @click="router.push('/exams')" />
+        <van-cell title="学习档案" is-link @click="router.push('/learn')" />
         <van-cell title="练题" is-link @click="router.push('/practice')" />
         <van-cell title="隐患辨识训练" is-link @click="router.push('/drill')" />
         <van-cell title="错题本" is-link @click="router.push('/wrong')" />
         <van-cell title="岗位风险" is-link @click="router.push('/risks')" />
+        <van-cell v-if="contact" title="安全科电话" :value="contact" is-link @click="callSafety" />
         <van-cell title="帮助与设置" is-link @click="router.push('/settings')" />
         <van-cell v-if="isLeader" title="问题处理" is-link @click="router.push('/issues')" />
         <van-cell v-else title="我的问题" is-link @click="router.push('/issues')" />

@@ -229,6 +229,10 @@ async function main() {
   await sleep(1600)
   text = await cdp.evaluate('document.body.innerText')
   check(text.includes('大字模式'), '我的页有大字模式开关')
+  check(
+    text.includes('在线考试') && text.includes('学习档案') && text.includes('我的问题'),
+    '我的页入口与小程序一致',
+  )
   const largeBefore = await cdp.evaluate(`document.documentElement.dataset.large`)
   await cdp.evaluate(`document.querySelector('.van-switch')?.click()`)
   await sleep(500)
