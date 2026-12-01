@@ -29,8 +29,9 @@ func (s *Store) DashboardData(ctx context.Context, deptID *int64) (*Dashboard, e
 	d := &Dashboard{}
 
 	// 学习完成率 = 已完成记录数 / (在册人数 × 已发布条目数)
+	// 统计口径只算一线员工：管理员/安全科的测试与预览数据不计入完成率
 	if err := s.pool.QueryRow(ctx, `select count(*) from org_user
-		where status='active' and ($1::bigint is null or dept_id=$1)`, deptID).Scan(&d.LearnExpected); err != nil {
+		where status='active' and role='employee' and ($1::bigint is null or dept_id=$1)`, deptID).Scan(&d.LearnExpected); err != nil {
 		return nil, wrapErr("统计在册人数", err)
 	}
 	var items int
@@ -40,7 +41,7 @@ func (s *Store) DashboardData(ctx context.Context, deptID *int64) (*Dashboard, e
 	d.LearnExpected *= items
 	if err := s.pool.QueryRow(ctx, `select count(*) from learn_record r
 		join org_user u on u.id=r.user_id join learn_item i on i.id=r.item_id
-		where r.status='completed' and i.status='published'
+		where r.status='completed' and i.status='published' and u.role='employee'
 		  and ($1::bigint is null or u.dept_id=$1)`, deptID).Scan(&d.LearnCompleted); err != nil {
 		return nil, wrapErr("统计学习完成", err)
 	}
@@ -49,13 +50,15 @@ func (s *Store) DashboardData(ctx context.Context, deptID *int64) (*Dashboard, e
 	// 考试通过率 = 通过人数 / 已交卷人数
 	if err := s.pool.QueryRow(ctx, `select count(*) from exam_record r
 		join org_user u on u.id=r.user_id
-		where r.status in ('submitted','timeout') and ($1::bigint is null or u.dept_id=$1)`,
+		where r.status in ('submitted','timeout') and u.role='employee'
+		  and ($1::bigint is null or u.dept_id=$1)`,
 		deptID).Scan(&d.ExamSubmitted); err != nil {
 		return nil, wrapErr("统计交卷数", err)
 	}
 	if err := s.pool.QueryRow(ctx, `select count(*) from exam_record r
 		join org_user u on u.id=r.user_id
-		where r.passed and r.status in ('submitted','timeout') and ($1::bigint is null or u.dept_id=$1)`,
+		where r.passed and r.status in ('submitted','timeout') and u.role='employee'
+		  and ($1::bigint is null or u.dept_id=$1)`,
 		deptID).Scan(&d.ExamPassed); err != nil {
 		return nil, wrapErr("统计通过数", err)
 	}
@@ -65,13 +68,15 @@ func (s *Store) DashboardData(ctx context.Context, deptID *int64) (*Dashboard, e
 	if err := s.pool.QueryRow(ctx, `select count(*) from broadcast_record r
 		join broadcast_task t on t.id=r.task_id
 		join org_user u on u.id=r.user_id
-		where t.status='published' and ($1::bigint is null or u.dept_id=$1)`, deptID).Scan(&d.BroadcastTotal); err != nil {
+		where t.status='published' and u.role='employee'
+		  and ($1::bigint is null or u.dept_id=$1)`, deptID).Scan(&d.BroadcastTotal); err != nil {
 		return nil, wrapErr("统计宣贯总数", err)
 	}
 	if err := s.pool.QueryRow(ctx, `select count(*) from broadcast_record r
 		join broadcast_task t on t.id=r.task_id
 		join org_user u on u.id=r.user_id
-		where t.status='published' and r.status='ack' and ($1::bigint is null or u.dept_id=$1)`,
+		where t.status='published' and r.status='ack' and u.role='employee'
+		  and ($1::bigint is null or u.dept_id=$1)`,
 		deptID).Scan(&d.BroadcastAck); err != nil {
 		return nil, wrapErr("统计签收数", err)
 	}

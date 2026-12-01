@@ -42,7 +42,7 @@ func (s *Store) LearningReport(ctx context.Context, deptID *int64) (*LearningRep
 		coalesce(to_char(max(r.updated_at),'MM-DD HH24:MI'),'')
 		from org_user u left join learn_record r on r.user_id=u.id
 		left join org_dept d on d.id=u.dept_id
-		where u.status='active' and ($1::bigint is null or u.dept_id=$1)
+		where u.status='active' and u.role='employee' and ($1::bigint is null or u.dept_id=$1)
 		group by u.id, u.name, d.name order by 4 desc, u.id`, deptID)
 	if err != nil {
 		return nil, wrapErr("统计学习档案", err)
@@ -77,7 +77,7 @@ func (s *Store) groupLearn(ctx context.Context, deptID *int64, by string) []Grou
 		coalesce(sum(r.duration_sec),0)/3600
 		from org_user u left join learn_record r on r.user_id=u.id
 		left join org_dept d on d.id=u.dept_id
-		where u.status='active' and ($1::bigint is null or u.dept_id=$1)
+		where u.status='active' and u.role='employee' and ($1::bigint is null or u.dept_id=$1)
 		group by 1 order by 3 desc`
 	rows, err := s.pool.Query(ctx, q, deptID)
 	if err != nil {
@@ -121,7 +121,9 @@ func (s *Store) WrongReport(ctx context.Context, limit int) (*WrongReport, error
 		coalesce(nullif(q.job,''), nullif(li.post,''), '通用'),
 		coalesce(nullif(q.category,''), li.category, ''),
 		sum(wb.times), count(distinct wb.user_id)
-		from wrong_book wb join quiz_question q on q.id=wb.question_id
+		from wrong_book wb
+		join org_user u on u.id=wb.user_id and u.role='employee'
+		join quiz_question q on q.id=wb.question_id
 		left join learn_item li on li.id=q.item_id
 		group by 1,2,3,4 order by 5 desc limit $1`, limit)
 	if err != nil {
@@ -136,7 +138,8 @@ func (s *Store) WrongReport(ctx context.Context, limit int) (*WrongReport, error
 		}
 		rep.Rows = append(rep.Rows, r)
 	}
-	_ = s.pool.QueryRow(ctx, `select coalesce(sum(times),0), count(distinct user_id) from wrong_book`).
+	_ = s.pool.QueryRow(ctx, `select coalesce(sum(wb.times),0), count(distinct wb.user_id)
+		from wrong_book wb join org_user u on u.id=wb.user_id and u.role='employee'`).
 		Scan(&rep.Records, &rep.Users)
 	return rep, rows.Err()
 }
