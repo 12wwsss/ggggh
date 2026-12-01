@@ -147,11 +147,31 @@ func (s *Server) require(resource, action string) gin.HandlerFunc {
 		}
 		sc, ok := s.policy().Scope(cl.Role, resource, action)
 		if !ok {
-			fail(c, http.StatusForbidden, "无权访问该资源")
+			fail(c, http.StatusForbidden, "无权访问该资源（"+resource+":"+action+"）")
 			return
 		}
 		c.Set(ctxScope, sc)
 		c.Next()
+	}
+}
+
+// requireStaff 只允许管理员/安全科/培训员/区队长通过。
+// 用于「出卷、发宣贯、建学习条目」这类管理动作：
+// 普通员工在 role_policy 里有 exam/learn/broadcast 的 write(self)，
+// 那是为了「参加考试、提交学习进度、签收宣贯」，不能拿来建内容。
+func (s *Server) requireStaff() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		cl := claims(c)
+		if cl == nil {
+			fail(c, http.StatusUnauthorized, "未登录")
+			return
+		}
+		switch cl.Role {
+		case model.RoleAdmin, model.RoleSafety, model.RoleTrainer, model.RoleDeptLeader:
+			c.Next()
+		default:
+			fail(c, http.StatusForbidden, "只有管理员、安全科、培训员或区队长可以执行该操作")
+		}
 	}
 }
 

@@ -447,6 +447,17 @@ func main() {
 	code, _ = callRaw("GET", "/api/health", "", nil)
 	check(code == http.StatusOK, "健康检查匿名可访问")
 
+	// 管理动作不能被普通员工调用（write(self) 只用于参加考试/提交进度/签收）
+	code, _ = worker.call("POST", "/api/v1/exam/papers", map[string]any{
+		"title": "员工越权建卷", "question_ids": []int64{1}})
+	check(code == http.StatusForbidden, "员工不能新建试卷")
+	code, _ = worker.call("POST", "/api/v1/learn/items", map[string]any{
+		"title": "员工越权建学习条目", "content": "x"})
+	check(code == http.StatusForbidden, "员工不能新建学习条目")
+	code, _ = worker.call("POST", "/api/v1/broadcast/tasks", map[string]any{
+		"title": "员工越权发宣贯", "content": "x"})
+	check(code == http.StatusForbidden, "员工不能发布宣贯")
+
 	// 隐患辨识训练：建题 → 本岗位可见 → 员工列表不泄漏答案 → 作答判分 → 小程序进度
 	drillImg := "/uploads/demo.jpg"
 	_, upImg := callRaw("POST", "/api/upload", admin.token, map[string]any{
