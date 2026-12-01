@@ -36,7 +36,7 @@ Page({
       this._skipShow = false
       return
     }
-    if (!this.data.loading) this.fetch()
+    this.fetch()
   },
 
   onPullDownRefresh() {

@@ -10,11 +10,16 @@ Page({
   },
 
   onLoad() {
+    this._skipShow = true
     this.fetch()
   },
 
   onShow() {
-    if (!this.data.loading) this.fetch()
+    if (this._skipShow) {
+      this._skipShow = false
+      return
+    }
+    this.fetch()
   },
 
   onPullDownRefresh() {

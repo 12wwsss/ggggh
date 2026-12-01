@@ -13,6 +13,7 @@ Page({
   },
 
   onLoad(options) {
+    this._skipShow = true
     // 从首页点进来时带 ?id=，加载完直接打开那条
     this.openId = options && options.id ? String(options.id) : ''
     // 分类来自后台「基础配置」
@@ -22,7 +23,14 @@ Page({
       this.load()
     }).catch(() => this.load())
   },
-  onShow() { if (!this.data.items.length) this.load() },
+  onShow() {
+    if (this._skipShow) {
+      this._skipShow = false
+      return
+    }
+    // 从视频详情/其它页返回时刷新；首次进入由 onLoad 负责
+    this.load()
+  },
   onPullDownRefresh() { this.load(() => wx.stopPullDownRefresh()) },
 
   load(done) {
