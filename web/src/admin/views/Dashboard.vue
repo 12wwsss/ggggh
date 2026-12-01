@@ -180,6 +180,24 @@ const metrics = computed(() => {
     </div>
 
     <div class="panel" style="margin-top: 16px">
+      <h2 class="panel-title">区队问题分布</h2>
+      <el-table :data="issues?.by_dept || []" size="small">
+        <el-table-column prop="dept" label="区队/部门" min-width="140" />
+        <el-table-column prop="total" label="上报" width="80" />
+        <el-table-column prop="open" label="未闭环" width="90">
+          <template #default="{ row }">
+            <span :style="{ color: row.open > 0 ? '#a5311f' : '#47624b' }">{{ row.open }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column prop="closed" label="已闭环" width="90" />
+        <el-table-column label="闭环率" width="90">
+          <template #default="{ row }">{{ row.total ? Math.round((row.closed / row.total) * 100) + '%' : '—' }}</template>
+        </el-table-column>
+      </el-table>
+      <div v-if="!(issues?.by_dept || []).length" class="muted">暂无问题数据</div>
+    </div>
+
+    <div class="panel" style="margin-top: 16px">
       <h2 class="panel-title">区队学习情况</h2>
       <el-table :data="learn?.by_dept || []" size="small">
         <el-table-column prop="group" label="区队/部门" min-width="140" />
