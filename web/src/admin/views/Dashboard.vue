@@ -8,20 +8,23 @@ const router = useRouter()
 const data = ref(null)
 const learn = ref(null)
 const wrong = ref(null)
+const issues = ref(null)
 const loading = ref(true)
 const refreshedAt = ref('')
 
 async function load() {
   loading.value = true
   try {
-    const [d, lr, wr] = await Promise.all([
+    const [d, lr, wr, ir] = await Promise.all([
       api.get('/api/v1/dashboard'),
       api.get('/api/v1/reports/learning').catch(() => null),
       api.get('/api/v1/reports/wrong', { limit: 5 }).catch(() => null),
+      api.get('/api/v1/reports/issues', { days: 14 }).catch(() => null),
     ])
     data.value = d
     learn.value = lr
     wrong.value = wr
+    issues.value = ir
     refreshedAt.value = fmtTime(new Date())
   } finally {
     loading.value = false
@@ -29,6 +32,31 @@ async function load() {
 }
 
 onMounted(load)
+
+// 近 14 天问题上报/闭环趋势：用 SVG 折线，不引入图表库
+const trend = computed(() => {
+  const daily = issues.value?.daily || []
+  const max = Math.max(1, ...daily.map((d) => Math.max(d.reported || 0, d.closed || 0)))
+  const w = 640
+  const h = 140
+  const pad = 24
+  const step = daily.length > 1 ? (w - pad * 2) / (daily.length - 1) : 0
+  const y = (v) => h - pad - ((v || 0) / max) * (h - pad * 2)
+  const line = (key) =>
+    daily.map((d, i) => `${i === 0 ? 'M' : 'L'}${pad + i * step},${y(d[key])}`).join(' ')
+  return {
+    daily,
+    max,
+    w,
+    h,
+    pad,
+    step,
+    reported: line('reported'),
+    closed: line('closed'),
+    y,
+    labels: daily.map((d, i) => ({ x: pad + i * step, text: (d.date || '').slice(5) })).filter((_, i) => i % Math.max(1, Math.ceil(daily.length / 5)) === 0),
+  }
+})
 
 const ticks = (rate) => {
   const on = Math.round(Math.max(0, Math.min(1, rate)) * 20)
@@ -125,6 +153,44 @@ const metrics = computed(() => {
     </div>
 
     <div class="panel" style="margin-top: 16px">
+      <h2 class="panel-title">近 14 天问题上报 / 闭环</h2>
+      <div v-if="trend.daily.length" class="trend">
+        <svg :viewBox="`0 0 ${trend.w} ${trend.h}`" class="trend-svg">
+          <line :x1="trend.pad" :y1="trend.h - trend.pad" :x2="trend.w - trend.pad" :y2="trend.h - trend.pad" stroke="#d8cdb6" />
+          <line :x1="trend.pad" :y1="trend.pad" :x2="trend.pad" :y2="trend.h - trend.pad" stroke="#d8cdb6" />
+          <path :d="trend.reported" fill="none" stroke="#a5311f" stroke-width="2" />
+          <path :d="trend.closed" fill="none" stroke="#47624b" stroke-width="2" stroke-dasharray="4 3" />
+          <circle v-for="(d, i) in trend.daily" :key="'r' + i" :cx="trend.pad + i * trend.step" :cy="trend.y(d.reported)" r="2.5" fill="#a5311f">
+            <title>{{ d.date }} 上报 {{ d.reported }}</title>
+          </circle>
+          <circle v-for="(d, i) in trend.daily" :key="'c' + i" :cx="trend.pad + i * trend.step" :cy="trend.y(d.closed)" r="2.5" fill="#47624b">
+            <title>{{ d.date }} 闭环 {{ d.closed }}</title>
+          </circle>
+        </svg>
+        <div class="trend-x">
+          <span v-for="l in trend.labels" :key="l.text" :style="{ left: (l.x / trend.w) * 100 + '%' }">{{ l.text }}</span>
+        </div>
+        <div class="trend-legend">
+          <span><i style="background: #a5311f"></i>上报</span>
+          <span><i style="background: #47624b"></i>闭环</span>
+          <span class="muted">峰值 {{ trend.max }} 条/天</span>
+        </div>
+      </div>
+      <div v-else class="muted">暂无问题数据</div>
+    </div>
+
+    <div class="panel" style="margin-top: 16px">
+      <h2 class="panel-title">区队学习情况</h2>
+      <el-table :data="learn?.by_dept || []" size="small">
+        <el-table-column prop="group" label="区队/部门" min-width="140" />
+        <el-table-column prop="users" label="人数" width="80" />
+        <el-table-column prop="completed" label="完成人次" width="100" />
+        <el-table-column prop="hours" label="学时" width="80" />
+      </el-table>
+      <div v-if="!(learn?.by_dept || []).length" class="muted">暂无学习记录</div>
+    </div>
+
+    <div class="panel" style="margin-top: 16px">
       <h2 class="panel-title">按岗位学习情况</h2>
       <el-table :data="learn?.by_post || []" size="small">
         <el-table-column prop="group" label="岗位" min-width="140" />
@@ -160,6 +226,36 @@ const metrics = computed(() => {
 </template>
 
 <style scoped>
+.trend-svg {
+  width: 100%;
+  height: 150px;
+}
+.trend-x {
+  position: relative;
+  height: 18px;
+  font-size: 11px;
+  color: #8a8172;
+}
+.trend-x span {
+  position: absolute;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+.trend-legend {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  font-size: 12px;
+  color: #4b4438;
+  margin-top: 4px;
+}
+.trend-legend i {
+  display: inline-block;
+  width: 10px;
+  height: 2px;
+  margin-right: 4px;
+  vertical-align: middle;
+}
 .weak-row {
   display: flex;
   align-items: center;

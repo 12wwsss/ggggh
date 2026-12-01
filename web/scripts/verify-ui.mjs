@@ -334,6 +334,9 @@ async function main() {
   text = await cdp.evaluate('document.body.innerText')
   check(text.includes('运行看板'), '后台看板加载')
   check(text.includes('学习完成率') && text.includes('宣贯签收率'), '三指标渲染')
+  check(text.includes('区队学习情况') && text.includes('近 14 天问题上报'), '看板区队与趋势图')
+  const trendPoints = await cdp.evaluate(`document.querySelectorAll('.trend-svg circle').length`)
+  check(trendPoints > 0, `趋势图有数据点（${trendPoints} 个）`)
   shot = await cdp.send('Page.captureScreenshot', { format: 'png' })
   writeFileSync(join(shotDir, 'admin-dashboard.png'), Buffer.from(shot.data, 'base64'))
 
