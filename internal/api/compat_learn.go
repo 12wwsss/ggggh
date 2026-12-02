@@ -504,11 +504,11 @@ func (s *Server) compatExamList(c *gin.Context) {
 	if u.DeptID != nil {
 		dept = u.DeptID
 	}
-	job := ""
+	posts := []string{}
 	if u.Role != model.RoleAdmin && u.Role != model.RoleSafety {
-		job = u.Post
+		posts = postsOf(u)
 	}
-	papers, _, err := s.Store.ListPapers(c.Request.Context(), "published", dept, job, 50, 0)
+	papers, _, err := s.Store.ListPapers(c.Request.Context(), "published", dept, posts, 50, 0)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"ok": false, "message": "查询失败"})
 		return
@@ -590,7 +590,7 @@ func (s *Server) compatExamStart(c *gin.Context) {
 			return
 		}
 	}
-	if paper.Job != "" && u.Post != paper.Job {
+	if paper.Job != "" && !containsStr(postsOf(u), paper.Job) {
 		c.JSON(http.StatusForbidden, gin.H{"ok": false, "message": "这份试卷只发给「" + paper.Job + "」岗位"})
 		return
 	}

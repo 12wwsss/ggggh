@@ -533,6 +533,40 @@ func main() {
 		}
 	}
 
+	// 兼任岗位：给员工加「电工」，应能收到电工卷
+	if len(qids) >= 1 {
+		_, meInfo2 := worker.call("GET", "/api/v1/auth/me", nil)
+		wUser := meInfo2["user"].(map[string]any)
+		wid := int64(num(wUser["id"]))
+		base := map[string]any{
+			"name": str(wUser["name"]), "post": str(wUser["post"]), "role": str(wUser["role"]),
+			"status": "active", "dept_id": wUser["dept_id"], "phone": str(wUser["phone"]),
+			"extra_posts": []string{"电工"},
+		}
+		code, _ = admin.call("PUT", fmt.Sprintf("/api/v1/users/%d", wid), base)
+		check(code == http.StatusOK, "可给员工加兼任岗位")
+		code, other2 := admin.call("POST", "/api/v1/exam/papers", map[string]any{
+			"title": "兼任岗位自检-电工卷", "question_ids": qids[:1], "job": "电工",
+			"status": "published", "pass_score": 60, "duration_min": 30, "max_attempts": 1,
+		})
+		opid := int64(num(other2["id"]))
+		if code == http.StatusOK && opid > 0 {
+			cl2 := mustGet("/api/exams", worker.token)
+			seen := false
+			items2, _ := cl2["items"].([]any)
+			for _, it := range items2 {
+				if m, ok := it.(map[string]any); ok && int64(num(m["id"])) == opid {
+					seen = true
+				}
+			}
+			check(seen, fmt.Sprintf("兼任岗位能看到对应岗位卷（%d 条，找 %d）", len(items2), opid))
+			code, _ = worker.call("POST", fmt.Sprintf("/api/v1/exam/papers/%d/start", opid), nil)
+			check(code == http.StatusOK, "兼任岗位可直接开考")
+		}
+		base["extra_posts"] = []string{}
+		_, _ = admin.call("PUT", fmt.Sprintf("/api/v1/users/%d", wid), base)
+	}
+
 	// 带图问答：上传图片 + 一句描述，接口必须能返回结果（OCR 可能为空，不应报错）
 	pngB64 := "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII="
 	code, up := callRaw("POST", "/api/upload", worker.token, map[string]any{"data": "data:image/png;base64," + pngB64})

@@ -12,7 +12,7 @@ const jobs = ref([])
 const total = ref(0)
 const page = reactive({ page: 1, page_size: 20 })
 const userDialog = ref(false)
-const userForm = reactive({ id: 0, username: '', name: '', password: '', dept_id: null, post: '', phone: '', role: 'employee', status: 'active' })
+const userForm = reactive({ id: 0, username: '', name: '', password: '', dept_id: null, post: '', extra_posts: [], phone: '', role: 'employee', status: 'active' })
 
 const deptDialog = ref(false)
 const deptForm = reactive({ id: 0, name: '', code: '', sort: 0 })
@@ -215,9 +215,9 @@ async function switchRole() {
 
 function openUser(row) {
   if (row) {
-    Object.assign(userForm, { ...row, password: '' })
+    Object.assign(userForm, { ...row, extra_posts: [...(row.extra_posts || [])], password: '' })
   } else {
-    Object.assign(userForm, { id: 0, username: '', name: '', password: '', dept_id: null, post: '', phone: '', role: 'employee', status: 'active' })
+    Object.assign(userForm, { id: 0, username: '', name: '', password: '', dept_id: null, post: '', extra_posts: [], phone: '', role: 'employee', status: 'active' })
   }
   if (userForm.role === 'safety' && !userForm.dept_id) onUserRole()
   userDialog.value = true
@@ -242,6 +242,7 @@ async function saveUser() {
         name: userForm.name,
         dept_id: userForm.dept_id,
         post: userForm.post,
+        extra_posts: userForm.extra_posts || [],
         phone: userForm.phone,
         role: userForm.role,
         status: userForm.status,
@@ -342,6 +343,9 @@ async function saveRole() {
           <el-table-column prop="name" label="姓名" width="100" />
           <el-table-column prop="dept_name" label="部门" min-width="120" />
           <el-table-column prop="post" label="岗位" min-width="150" />
+          <el-table-column label="兼任" width="140">
+            <template #default="{ row }">{{ (row.extra_posts || []).join('、') || '—' }}</template>
+          </el-table-column>
           <el-table-column label="角色" width="110">
             <template #default="{ row }">{{ roleText[row.role] }}</template>
           </el-table-column>
@@ -465,6 +469,13 @@ async function saveRole() {
           <el-select v-model="userForm.post" filterable allow-create placeholder="选择或输入岗位" style="width: 100%">
             <el-option v-for="j in jobs" :key="j" :label="j" :value="j" />
           </el-select>
+        </el-form-item>
+        <el-form-item label="兼任岗位">
+          <el-select v-model="userForm.extra_posts" multiple filterable allow-create default-first-option
+                     placeholder="可留空；如班长兼电工" style="width: 100%">
+            <el-option v-for="j in jobs" :key="j" :label="j" :value="j" />
+          </el-select>
+          <div class="muted" style="line-height: 1.6">兼任岗位也会收到对应岗位的试卷、学习任务；主岗位决定默认学习清单。</div>
         </el-form-item>
         <el-form-item label="手机"><el-input v-model="userForm.phone" maxlength="11" placeholder="11 位手机号" /></el-form-item>
         <el-form-item label="角色">

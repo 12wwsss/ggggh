@@ -91,8 +91,10 @@ type userReq struct {
 	Name     string `json:"name"`
 	Phone    string `json:"phone"`
 	Post     string `json:"post"`
-	Role     string `json:"role"`
-	Status   string `json:"status"`
+	// ExtraPosts 是兼任岗位，考试按岗位分发时一并匹配。
+	ExtraPosts []string `json:"extra_posts"`
+	Role       string   `json:"role"`
+	Status     string   `json:"status"`
 }
 
 func validRole(r string) bool {
@@ -142,7 +144,8 @@ func (s *Server) createUser(c *gin.Context) {
 	}
 	id, err := s.Store.CreateUser(c.Request.Context(), &model.User{
 		Username: req.Username, Name: req.Name, Phone: req.Phone, Post: req.Post,
-		Role: req.Role, Status: status, DeptID: req.DeptID,
+		ExtraPosts: req.ExtraPosts,
+		Role:       req.Role, Status: status, DeptID: req.DeptID,
 	}, hash)
 	if err != nil {
 		fail(c, http.StatusConflict, "账号已存在或参数不合法")
@@ -181,7 +184,7 @@ func (s *Server) updateUser(c *gin.Context) {
 		}
 	}
 	err = s.Store.UpdateUser(c.Request.Context(), &model.User{
-		ID: id, Name: req.Name, Phone: req.Phone, Post: req.Post,
+		ID: id, Name: req.Name, Phone: req.Phone, Post: req.Post, ExtraPosts: req.ExtraPosts,
 		Role: req.Role, Status: status, DeptID: req.DeptID,
 	})
 	if err != nil {

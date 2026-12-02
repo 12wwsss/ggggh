@@ -54,13 +54,15 @@ type Dept struct {
 
 // User 用户（不含口令散列）。
 type User struct {
-	ID           int64      `json:"id"`
-	DeptID       *int64     `json:"dept_id"`
-	DeptName     string     `json:"dept_name,omitempty"`
-	Username     string     `json:"username"`
-	Name         string     `json:"name"`
-	Phone        string     `json:"phone,omitempty"`
-	Post         string     `json:"post,omitempty"`
+	ID       int64  `json:"id"`
+	DeptID   *int64 `json:"dept_id"`
+	DeptName string `json:"dept_name,omitempty"`
+	Username string `json:"username"`
+	Name     string `json:"name"`
+	Phone    string `json:"phone,omitempty"`
+	Post     string `json:"post,omitempty"`
+	// ExtraPosts 是兼任岗位（如班长兼电工），考试按岗位分发时一并匹配。
+	ExtraPosts   []string   `json:"extra_posts,omitempty"`
 	Role         string     `json:"role"`
 	Status       string     `json:"status"`
 	LastLoginAt  *time.Time `json:"last_login_at,omitempty"`

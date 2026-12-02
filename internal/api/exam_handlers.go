@@ -24,13 +24,16 @@ func (s *Server) listPapers(c *gin.Context) {
 	if sc := scopeOf(c); sc != "all" && cl.DeptID > 0 {
 		dept = &cl.DeptID
 	}
-	job := ""
+	var posts []string
 	if cl.Role != model.RoleAdmin && cl.Role != model.RoleSafety {
 		if user, err := s.Store.GetUserByID(c.Request.Context(), cl.UserID); err == nil {
-			job = user.Post
+			posts = postsOf(user)
 		}
+	} else if job := strings.TrimSpace(c.Query("job")); job != "" {
+		// 管理端按岗位筛选试卷
+		posts = []string{job}
 	}
-	list, total, err := s.Store.ListPapers(c.Request.Context(), status, dept, job, size, offset)
+	list, total, err := s.Store.ListPapers(c.Request.Context(), status, dept, posts, size, offset)
 	if err != nil {
 		fail(c, http.StatusInternalServerError, "查询试卷失败")
 		return
@@ -182,7 +185,7 @@ func (s *Server) startExam(c *gin.Context) {
 	cl := claims(c)
 	if paper.Job != "" {
 		u, err := s.Store.GetUserByID(ctx, cl.UserID)
-		if err != nil || u.Post != paper.Job {
+		if err != nil || !containsStr(postsOf(u), paper.Job) {
 			fail(c, http.StatusForbidden, "这份试卷只发给「"+paper.Job+"」岗位")
 			return
 		}

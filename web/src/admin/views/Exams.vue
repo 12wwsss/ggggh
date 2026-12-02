@@ -12,7 +12,8 @@ const page = reactive({ page: 1, page_size: 20 })
 const allQuestions = ref([])
 const depts = ref([])
 const dialog = ref(false)
-const form = reactive({ title: '', question_ids: [], pass_score: 60, duration_min: 60, max_attempts: 1, dept_ids: [], job: '' })
+const form = reactive({ title: '', question_ids: [], pass_score: 60, duration_min: 60, max_attempts: 1, dept_ids: [], job: '', generic: false })
+const filterJob = ref('')
 const posts = ref([])
 
 const publishDialog = ref(false)
@@ -30,7 +31,7 @@ function deptText(ids) {
 async function load() {
   loading.value = true
   try {
-    const data = await api.get('/api/v1/exam/papers', { ...page })
+    const data = await api.get('/api/v1/exam/papers', { ...page, job: filterJob.value || undefined })
     rows.value = data.list || []
     total.value = data.total || 0
   } catch (e) {
@@ -67,6 +68,7 @@ function openCreate() {
   Object.assign(form, {
     title: '',
     question_ids: [],
+    generic: false,
     pass_score: 60,
     duration_min: 60,
     max_attempts: 1,
@@ -80,12 +82,16 @@ async function save() {
     ElMessage.warning('标题与题目必填')
     return
   }
+  if (!form.generic && !form.job) {
+    ElMessage.warning('请选择适用岗位；全员通用卷请勾选「通用卷」')
+    return
+  }
   try {
     await api.post('/api/v1/exam/papers', {
       title: form.title,
       question_ids: form.question_ids,
-      job: form.job || '',
-    pass_score: Number(form.pass_score),
+      job: form.generic ? '' : form.job,
+      pass_score: Number(form.pass_score),
       duration_min: Number(form.duration_min),
       max_attempts: Number(form.max_attempts),
       dept_ids: form.dept_ids,
@@ -137,6 +143,9 @@ function exportRecords() {
     <div style="display: flex; gap: 10px; margin-bottom: 14px">
       <el-button type="primary" @click="openCreate">新建试卷</el-button>
       <el-button @click="exportRecords">导出成绩</el-button>
+      <el-select v-model="filterJob" clearable filterable placeholder="按岗位筛选" style="width: 180px; margin-left: 10px" @change="load">
+        <el-option v-for="p in posts" :key="p.id" :label="p.name" :value="p.name" />
+      </el-select>
       <div style="flex: 1"></div>
       <span class="muted">共 {{ total }} 份</span>
     </div>
@@ -180,9 +189,12 @@ function exportRecords() {
             <el-option v-for="q in allQuestions" :key="q.id" :label="`#${q.id} ${q.stem}`" :value="q.id" />
           </el-select>
         </el-form-item>
-        <el-form-item label="适用岗位">
-          <el-select v-model="form.job" clearable placeholder="不限岗位（通用卷）" style="width: 100%">
-            <el-option label="不限岗位（通用卷）" value="" />
+        <el-form-item label="分发方式">
+          <el-checkbox v-model="form.generic">通用卷（不限岗位）</el-checkbox>
+          <span class="muted" style="margin-left: 12px">不勾选时必须选岗位，按岗位分发</span>
+        </el-form-item>
+        <el-form-item v-if="!form.generic" label="适用岗位">
+          <el-select v-model="form.job" filterable allow-create placeholder="选择岗位，如：采煤机司机" style="width: 100%">
             <el-option v-for="p in posts" :key="p.id" :label="p.name" :value="p.name" />
           </el-select>
         </el-form-item>
@@ -197,6 +209,9 @@ function exportRecords() {
           <span class="muted" style="margin-left: 8px">发布时还可以再改</span>
         </el-form-item>
         <el-form-item label="发布部门">
+          <div class="muted" style="margin-bottom: 6px; line-height: 1.6">
+            留空＝全矿该岗位都参加；选部门＝只发这些区队的该岗位人员
+          </div>
           <el-select v-model="form.dept_ids" multiple filterable style="width: 100%" placeholder="不选表示全员">
             <el-option v-for="d in depts" :key="d.id" :label="d.name" :value="d.id" />
           </el-select>
@@ -212,6 +227,9 @@ function exportRecords() {
       <el-form label-width="88px">
         <el-form-item label="试卷">{{ publishForm.title }}</el-form-item>
         <el-form-item label="发布部门">
+          <div class="muted" style="margin-bottom: 6px; line-height: 1.6">
+            留空＝全矿该岗位都参加；选部门＝只发这些区队的该岗位人员
+          </div>
           <el-select v-model="publishForm.dept_ids" multiple filterable style="width: 100%" placeholder="不选表示全员">
             <el-option v-for="d in depts" :key="d.id" :label="d.name" :value="d.id" />
           </el-select>

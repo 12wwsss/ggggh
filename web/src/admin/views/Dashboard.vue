@@ -180,6 +180,21 @@ const metrics = computed(() => {
     </div>
 
     <div class="panel" style="margin-top: 16px">
+      <h2 class="panel-title">按岗位考试情况</h2>
+      <el-table :data="data?.exam_by_post || []" size="small">
+        <el-table-column prop="post" label="岗位" min-width="140" />
+        <el-table-column prop="submitted" label="交卷" width="80" />
+        <el-table-column prop="passed" label="通过" width="80" />
+        <el-table-column label="通过率" width="90">
+          <template #default="{ row }">
+            {{ row.submitted ? Math.round((row.passed / row.submitted) * 100) + '%' : '—' }}
+          </template>
+        </el-table-column>
+      </el-table>
+      <div v-if="!(data?.exam_by_post || []).length" class="muted">暂无考试数据</div>
+    </div>
+
+    <div class="panel" style="margin-top: 16px">
       <h2 class="panel-title">区队问题分布</h2>
       <el-table :data="issues?.by_dept || []" size="small">
         <el-table-column prop="dept" label="区队/部门" min-width="140" />

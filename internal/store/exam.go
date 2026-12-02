@@ -8,14 +8,14 @@ import (
 )
 
 // ListPapers 查询试卷。
-func (s *Store) ListPapers(ctx context.Context, status string, deptID *int64, job string, limit, offset int) ([]model.ExamPaper, int, error) {
+func (s *Store) ListPapers(ctx context.Context, status string, deptID *int64, posts []string, limit, offset int) ([]model.ExamPaper, int, error) {
 	rows, err := s.pool.Query(ctx, `select id, title, dept_id, dept_ids, question_ids, total_score, pass_score,
 		duration_min, start_at, end_at, status, created_by, created_at, max_attempts, job, count(*) over() as total
 		from exam_paper
 		where ($1='' or status=$1)
 		  and ($2::bigint is null or cardinality(dept_ids)=0 or $2 = any(dept_ids))
-		  and ($5='' or job='' or job=$5)
-		order by id desc limit $3 offset $4`, status, deptID, limit, offset, job)
+		  and ($5::text[] is null or cardinality($5)=0 or job='' or job = any($5))
+		order by id desc limit $3 offset $4`, status, deptID, limit, offset, posts)
 	if err != nil {
 		return nil, 0, wrapErr("查询试卷", err)
 	}

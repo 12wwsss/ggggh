@@ -7,6 +7,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"coalrag/internal/model"
 	"coalrag/internal/ocr"
 )
 
@@ -63,4 +64,31 @@ func firstNonEmpty(values ...string) string {
 		}
 	}
 	return ""
+}
+
+// postsOf 返回用户的主岗位 + 兼任岗位（去空、去重）。
+func postsOf(u *model.User) []string {
+	if u == nil {
+		return nil
+	}
+	seen := map[string]bool{}
+	out := []string{}
+	for _, p := range append([]string{u.Post}, u.ExtraPosts...) {
+		p = strings.TrimSpace(p)
+		if p != "" && !seen[p] {
+			seen[p] = true
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+// containsStr 判断切片里是否包含某字符串。
+func containsStr(list []string, want string) bool {
+	for _, v := range list {
+		if v == want {
+			return true
+		}
+	}
+	return false
 }

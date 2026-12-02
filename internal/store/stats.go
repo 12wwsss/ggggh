@@ -22,9 +22,41 @@ type Dashboard struct {
 	QAFallbackRate   float64 `json:"qa_fallback_rate"`
 	IssuesOpen       int     `json:"issues_open"`
 	IssuesOverdue    int     `json:"issues_overdue"`
+	// ExamByPost 按岗位统计考试通过情况（只算员工）。
+	ExamByPost []GroupExamRow `json:"exam_by_post"`
+}
+
+// GroupExamRow 按岗位的考试统计一行。
+type GroupExamRow struct {
+	Post      string `json:"post"`
+	Submitted int    `json:"submitted"`
+	Passed    int    `json:"passed"`
 }
 
 // DashboardData 汇总三指标与基础计数。deptID 为空表示全矿。
+// examByPost 按岗位统计考试：交卷数、通过数（只算员工）。
+func (s *Store) examByPost(ctx context.Context, deptID *int64) []GroupExamRow {
+	rows, err := s.pool.Query(ctx, `select coalesce(nullif(u.post,''),'未填岗位') as p,
+		count(*) filter (where r.status in ('submitted','timeout')),
+		count(*) filter (where r.passed and r.status in ('submitted','timeout'))
+		from exam_record r join org_user u on u.id=r.user_id
+		where u.role='employee' and ($1::bigint is null or u.dept_id=$1)
+		group by 1 order by 2 desc`, deptID)
+	if err != nil {
+		return []GroupExamRow{}
+	}
+	defer rows.Close()
+	out := []GroupExamRow{}
+	for rows.Next() {
+		var r GroupExamRow
+		if err := rows.Scan(&r.Post, &r.Submitted, &r.Passed); err != nil {
+			return out
+		}
+		out = append(out, r)
+	}
+	return out
+}
+
 func (s *Store) DashboardData(ctx context.Context, deptID *int64) (*Dashboard, error) {
 	d := &Dashboard{}
 
@@ -63,6 +95,7 @@ func (s *Store) DashboardData(ctx context.Context, deptID *int64) (*Dashboard, e
 		return nil, wrapErr("统计通过数", err)
 	}
 	d.ExamPassRate = ratio(d.ExamPassed, d.ExamSubmitted)
+	d.ExamByPost = s.examByPost(ctx, deptID)
 
 	// 宣贯签收率
 	if err := s.pool.QueryRow(ctx, `select count(*) from broadcast_record r

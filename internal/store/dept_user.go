@@ -11,13 +11,15 @@ import (
 const (
 	sqlUserByUsername = `select u.id, u.dept_id, coalesce(d.name,''), u.username, u.password_hash,
 		u.name, coalesce(u.phone,''), coalesce(u.post,''), u.role, u.status,
-		u.failed_attempts, u.locked_until, u.last_login_at, u.created_at
+		u.failed_attempts, u.locked_until, u.last_login_at, u.created_at,
+		coalesce(u.extra_posts, '{}'::text[])
 		from org_user u left join org_dept d on d.id = u.dept_id
 		where u.username = $1`
 
 	sqlUserByID = `select u.id, u.dept_id, coalesce(d.name,''), u.username, u.password_hash,
 		u.name, coalesce(u.phone,''), coalesce(u.post,''), u.role, u.status,
-		u.failed_attempts, u.locked_until, u.last_login_at, u.created_at
+		u.failed_attempts, u.locked_until, u.last_login_at, u.created_at,
+		coalesce(u.extra_posts, '{}'::text[])
 		from org_user u left join org_dept d on d.id = u.dept_id
 		where u.id = $1`
 )
@@ -30,7 +32,7 @@ func scanUser(r rowScanner) (*model.User, error) {
 	var u model.User
 	err := r.Scan(&u.ID, &u.DeptID, &u.DeptName, &u.Username, &u.PasswordHash,
 		&u.Name, &u.Phone, &u.Post, &u.Role, &u.Status,
-		&u.FailedCount, &u.LockedUntil, &u.LastLoginAt, &u.CreatedAt)
+		&u.FailedCount, &u.LockedUntil, &u.LastLoginAt, &u.CreatedAt, &u.ExtraPosts)
 	if err != nil {
 		return nil, err
 	}
@@ -62,7 +64,8 @@ func (s *Store) GetUserByID(ctx context.Context, id int64) (*model.User, error) 
 func (s *Store) ListUsers(ctx context.Context, deptID *int64, keyword string, limit, offset int) ([]model.User, int, error) {
 	q := `select u.id, u.dept_id, coalesce(d.name,''), u.username, ''::text, u.name,
 		coalesce(u.phone,''), coalesce(u.post,''), u.role, u.status,
-		u.failed_attempts, u.locked_until, u.last_login_at, u.created_at, count(*) over() as total
+		u.failed_attempts, u.locked_until, u.last_login_at, u.created_at,
+		coalesce(u.extra_posts, '{}'::text[]), count(*) over() as total
 		from org_user u left join org_dept d on d.id = u.dept_id
 		where ($1::bigint is null or u.dept_id = $1)
 		  and ($2 = '' or u.username ilike '%'||$2||'%' or u.name ilike '%'||$2||'%')
@@ -79,7 +82,7 @@ func (s *Store) ListUsers(ctx context.Context, deptID *int64, keyword string, li
 		var u model.User
 		if err := rows.Scan(&u.ID, &u.DeptID, &u.DeptName, &u.Username, &u.PasswordHash,
 			&u.Name, &u.Phone, &u.Post, &u.Role, &u.Status,
-			&u.FailedCount, &u.LockedUntil, &u.LastLoginAt, &u.CreatedAt, &total); err != nil {
+			&u.FailedCount, &u.LockedUntil, &u.LastLoginAt, &u.CreatedAt, &u.ExtraPosts, &total); err != nil {
 			return nil, 0, err
 		}
 		u.PasswordHash = ""
@@ -92,17 +95,17 @@ func (s *Store) ListUsers(ctx context.Context, deptID *int64, keyword string, li
 func (s *Store) CreateUser(ctx context.Context, u *model.User, passwordHash string) (int64, error) {
 	var id int64
 	err := s.pool.QueryRow(ctx, `insert into org_user
-		(dept_id, username, password_hash, name, phone, post, role, status, must_change_password)
-		values ($1,$2,$3,$4,nullif($5,''),nullif($6,''),$7,$8,true) returning id`,
-		u.DeptID, u.Username, passwordHash, u.Name, u.Phone, u.Post, u.Role, u.Status).Scan(&id)
+		(dept_id, username, password_hash, name, phone, post, role, status, must_change_password, extra_posts)
+		values ($1,$2,$3,$4,nullif($5,''),nullif($6,''),$7,$8,true,coalesce($9::text[], '{}'::text[])) returning id`,
+		u.DeptID, u.Username, passwordHash, u.Name, u.Phone, u.Post, u.Role, u.Status, u.ExtraPosts).Scan(&id)
 	return id, wrapErr("新建用户", err)
 }
 
 // UpdateUser 更新用户基本资料。
 func (s *Store) UpdateUser(ctx context.Context, u *model.User) error {
 	tag, err := s.pool.Exec(ctx, `update org_user set dept_id=$2, name=$3, phone=nullif($4,''),
-		post=nullif($5,''), role=$6, status=$7, updated_at=now() where id=$1`,
-		u.ID, u.DeptID, u.Name, u.Phone, u.Post, u.Role, u.Status)
+		post=nullif($5,''), role=$6, status=$7, extra_posts=coalesce($8::text[], '{}'::text[]), updated_at=now() where id=$1`,
+		u.ID, u.DeptID, u.Name, u.Phone, u.Post, u.Role, u.Status, u.ExtraPosts)
 	if err != nil {
 		return wrapErr("更新用户", err)
 	}

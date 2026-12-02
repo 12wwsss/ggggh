@@ -1,13 +1,25 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { api } from '../../shared/http'
+import { api, getUser } from '../../shared/http'
 import { fmtDate } from '../../shared/format'
 
 const router = useRouter()
 const papers = ref([])
 const records = ref([])
 const loading = ref(true)
+const user = getUser() || {}
+
+// 按「本岗位卷 / 通用卷」分组：班上兼电工的也能看到电工卷
+const groups = computed(() => {
+  const my = [user.post, ...(user.extra_posts || [])].filter(Boolean)
+  const mine = papers.value.filter((p) => p.job && my.includes(p.job))
+  const generic = papers.value.filter((p) => !p.job)
+  return [
+    { key: 'mine', title: '本岗位卷', items: mine },
+    { key: 'generic', title: '通用卷', items: generic },
+  ].filter((g) => g.items.length)
+})
 
 // 按试卷汇总：已考次数、最近一次记录、是否有未交卷的
 const byPaper = computed(() => {
@@ -78,7 +90,9 @@ onMounted(async () => {
     <van-nav-bar title="在线考试" />
     <div class="pad">
       <van-empty v-if="!loading && !papers.length" description="暂无可参加考试" />
-      <div v-for="p in papers" :key="p.id" class="card">
+      <template v-for="g in groups" :key="g.key">
+        <div class="muted" style="margin: 8px 0 6px">{{ g.title }}（{{ g.items.length }}）</div>
+      <div v-for="p in g.items" :key="p.id" class="card">
         <div class="row-between">
           <strong>{{ p.title }}</strong>
           <van-tag v-if="info(p).inProgress" type="primary">进行中</van-tag>
@@ -112,6 +126,7 @@ onMounted(async () => {
           </van-button>
         </div>
       </div>
+      </template>
     </div>
   </div>
 </template>
