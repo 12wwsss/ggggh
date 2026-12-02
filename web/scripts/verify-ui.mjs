@@ -339,6 +339,7 @@ async function main() {
   check(text.includes('运行看板'), '后台看板加载')
   check(text.includes('学习完成率') && text.includes('宣贯签收率'), '三指标渲染')
   check(text.includes('区队学习情况') && text.includes('区队问题分布') && text.includes('近 14 天问题上报'), '看板区队与趋势图')
+  check(text.includes('每 60 秒自动刷新'), '看板有自动刷新提示')
 
 
   const trendPoints = await cdp.evaluate(`document.querySelectorAll('.trend-svg circle').length`)

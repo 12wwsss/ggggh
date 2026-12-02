@@ -201,7 +201,6 @@ function exportRecords() {
         </el-form-item>
         <el-form-item label="分发方式">
           <el-checkbox v-model="form.generic">通用卷（不限岗位）</el-checkbox>
-          <span class="muted" style="margin-left: 12px">不勾选时必须选岗位，按岗位分发</span>
         </el-form-item>
         <el-form-item v-if="!form.generic" label="适用岗位">
           <el-select v-model="form.job" filterable allow-create placeholder="选择岗位，如：采煤机司机" style="width: 100%">
@@ -216,12 +215,8 @@ function exportRecords() {
         </el-form-item>
         <el-form-item label="可考次数">
           <el-input-number v-model="form.max_attempts" :min="1" :max="10" />
-          <span class="muted" style="margin-left: 8px">发布时还可以再改</span>
         </el-form-item>
         <el-form-item label="发布部门">
-          <div class="muted" style="margin-bottom: 6px; line-height: 1.6">
-            留空＝全矿该岗位都参加；选部门＝只发这些区队的该岗位人员
-          </div>
           <el-select v-model="form.dept_ids" multiple filterable style="width: 100%" placeholder="不选表示全员">
             <el-option v-for="d in depts" :key="d.id" :label="d.name" :value="d.id" />
           </el-select>
@@ -237,9 +232,7 @@ function exportRecords() {
       <el-form label-width="88px">
         <el-form-item label="试卷">{{ publishForm.title }}</el-form-item>
         <el-form-item label="发布部门">
-          <div class="muted" style="margin-bottom: 6px; line-height: 1.6">
-            留空＝全矿该岗位都参加；选部门＝只发这些区队的该岗位人员
-          </div>
+          <div class="muted" style="margin-bottom: 6px">留空＝全矿同岗位</div>
           <el-select v-model="publishForm.dept_ids" multiple filterable style="width: 100%" placeholder="不选表示全员">
             <el-option v-for="d in depts" :key="d.id" :label="d.name" :value="d.id" />
           </el-select>

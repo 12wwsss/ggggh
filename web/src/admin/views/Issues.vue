@@ -2,6 +2,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { api, download, getUser } from '../../shared/http'
+import { useAutoRefresh } from '../../shared/useAutoRefresh'
 import { fmtTime, issueStatus, severityText } from '../../shared/format'
 import SealStamp from '../components/SealStamp.vue'
 
@@ -97,8 +98,8 @@ async function confirmAccept() {
   }
 }
 
-async function load() {
-  loading.value = true
+async function load(silent = false) {
+  if (!silent) loading.value = true
   try {
     const data = await api.get('/api/v1/issues', { ...query })
     rows.value = data.list || []
@@ -111,7 +112,8 @@ async function load() {
   }
 }
 
-onMounted(load)
+onMounted(() => load())
+useAutoRefresh(() => load(true), 60000)
 
 async function open(row) {
   current.value = row
@@ -211,6 +213,8 @@ async function act(kind) {
       <el-tag :type="stats.overdue ? 'danger' : 'info'">超时 {{ stats.overdue ?? 0 }}</el-tag>
       <div style="flex: 1"></div>
       <el-button @click="download('/api/v1/export/issues', '隐患台账.xlsx')">导出 Excel</el-button>
+      <el-button link type="primary" @click="load()">刷新</el-button>
+      <span class="muted" style="font-size: 12px">每 60 秒自动刷新</span>
     </div>
 
     <el-table v-loading="loading" :data="rows" size="small">

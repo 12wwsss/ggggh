@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { api } from '../../shared/http'
+import { useAutoRefresh } from '../../shared/useAutoRefresh'
 import { fmtTime, pct } from '../../shared/format'
 
 const router = useRouter()
@@ -12,8 +13,8 @@ const issues = ref(null)
 const loading = ref(true)
 const refreshedAt = ref('')
 
-async function load() {
-  loading.value = true
+async function load(silent = false) {
+  if (!silent) loading.value = true
   try {
     const [d, lr, wr, ir] = await Promise.all([
       api.get('/api/v1/dashboard'),
@@ -31,7 +32,8 @@ async function load() {
   }
 }
 
-onMounted(load)
+onMounted(() => load())
+useAutoRefresh(() => load(true), 60000)
 
 // 近 14 天问题上报/闭环趋势：用 SVG 折线，不引入图表库
 const trend = computed(() => {
@@ -108,7 +110,10 @@ const metrics = computed(() => {
 
     <div class="row-between" style="margin-bottom: 12px">
       <span class="muted">全矿安全运行快照</span>
-      <span class="muted num">{{ refreshedAt ? '数据截至 ' + refreshedAt : '' }}</span>
+      <span class="muted num">
+        {{ refreshedAt ? '数据截至 ' + refreshedAt : '' }} · 每 60 秒自动刷新
+        <el-button link type="primary" size="small" @click="load()">刷新</el-button>
+      </span>
     </div>
 
     <div class="kpi-row">
@@ -146,9 +151,6 @@ const metrics = computed(() => {
             :class="{ on, alert: on && m.raw < 0.6 }"
           ></i>
         </div>
-      </div>
-      <div class="muted" style="margin-top: 10px">
-        刻度向左为未达标（低于 60% 标朱红），向右为达标。
       </div>
     </div>
 
@@ -244,19 +246,9 @@ const metrics = computed(() => {
       <div v-if="!(wrong?.rows || []).length" class="muted">暂无错题数据</div>
     </div>
 
-    <div class="panel" style="margin-top: 16px">
-      <h2 class="panel-title">口径说明</h2>
-      <dl class="kv">
-        <dt>学习完成率</dt>
-        <dd>已完成学习记录 ÷（在册员工人数 × 已发布学习条目）</dd>
-        <dt>考试通过率</dt>
-        <dd>通过人数 ÷ 已交卷人数，补考按最新一次成绩计；只统计一线员工</dd>
-        <dt>宣贯签收率</dt>
-        <dd>已签收人次 ÷ 已发布宣贯应签收人次；只统计一线员工</dd>
-        <dt>统计范围</dt>
-        <dd>管理员、安全科、培训员、区队长的账号不计入完成率与签收率，避免测试/预览数据污染指标</dd>
-      </dl>
-    </div>
+    <p class="muted" style="font-size: 12px; margin: 4px 0 0">
+      完成率、签收率只统计一线员工；管理员、安全科、培训员不计入。
+    </p>
   </div>
 </template>
 
