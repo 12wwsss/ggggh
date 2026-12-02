@@ -339,8 +339,24 @@ async function main() {
   check(text.includes('运行看板'), '后台看板加载')
   check(text.includes('学习完成率') && text.includes('宣贯签收率'), '三指标渲染')
   check(text.includes('区队学习情况') && text.includes('区队问题分布') && text.includes('近 14 天问题上报'), '看板区队与趋势图')
+
+
   const trendPoints = await cdp.evaluate(`document.querySelectorAll('.trend-svg circle').length`)
   check(trendPoints > 0, `趋势图有数据点（${trendPoints} 个）`)
+  // 考试管理：新建试卷弹窗里岗位下拉必须有数据（曾经因为没调 /posts 全空）
+  await cdp.send('Page.navigate', { url: `${base}/admin/exams` })
+  await sleep(2200)
+  await cdp.evaluate(
+    `(() => { const b = [...document.querySelectorAll('button')].find((x) => x.textContent.includes('新建试卷')); if (b) { b.click(); return true } return false })()`,
+  )
+  await sleep(900)
+  await cdp.evaluate(
+    `(() => { const dlg = document.querySelector('.el-dialog'); if (!dlg) return false; const ws = dlg.querySelectorAll('.el-select__wrapper'); if (ws.length < 3) return false; ws[2].click(); return true })()`,
+  )
+  await sleep(800)
+  const examPostOpts = await cdp.evaluate(`document.querySelectorAll('.el-select-dropdown__item').length`)
+  check(examPostOpts > 0, `试卷岗位下拉有数据（${examPostOpts} 项）`)
+  await cdp.evaluate(`(() => { const b = document.querySelector('.el-dialog__headerbtn'); if (b) b.click(); return true })()`)
   shot = await cdp.send('Page.captureScreenshot', { format: 'png' })
   writeFileSync(join(shotDir, 'admin-dashboard.png'), Buffer.from(shot.data, 'base64'))
 

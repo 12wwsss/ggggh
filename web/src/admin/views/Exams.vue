@@ -58,10 +58,20 @@ async function loadDepts() {
   }
 }
 
+async function loadPosts() {
+  try {
+    const data = await api.get('/api/v1/posts')
+    posts.value = (data.list || data || []).filter((p) => p.status !== 'disabled')
+  } catch {
+    posts.value = []
+  }
+}
+
 onMounted(async () => {
   await load()
   await loadQuestions()
   await loadDepts()
+  await loadPosts()
 })
 
 function openCreate() {
