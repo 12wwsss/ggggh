@@ -122,7 +122,7 @@ Page({
     const it = this.data.learnCur
     if (!it) return
     this.setData({ learnOpen: false })
-    wx.navigateTo({ url: '/pages/quiz/quiz?c=' + encodeURIComponent(it.category || '') })
+    wx.navigateTo({ url: '/pages/quiz/quiz?auto=1&count=5&c=' + encodeURIComponent(it.category || '') })
   },
 
   retry() { this.fetch() }

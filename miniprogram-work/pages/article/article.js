@@ -37,7 +37,13 @@ Page({
   },
 
   toQuiz() {
-    wx.navigateTo({ url: '/pages/quiz/quiz' })
+    const it = this.data.item || {}
+    // 优先用文章分类（如 通风瓦斯），没有分类才按岗位抽
+    const cat = it.cat && it.cat !== '知识卡' ? it.cat : ''
+    let url = '/pages/quiz/quiz?auto=1&count=5'
+    if (cat) url += '&c=' + encodeURIComponent(cat)
+    if (it.post) url += '&job=' + encodeURIComponent(it.post)
+    wx.navigateTo({ url })
   },
 
   retry() {

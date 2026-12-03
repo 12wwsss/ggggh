@@ -23,6 +23,8 @@ Page({
   onLoad(options) {
     // 从「按岗位练题」进来时带 ?job=，等岗位列表回来后再套用
     this.wantJob = options && options.job ? decodeURIComponent(options.job) : ''
+    // auto=1：从知识卡/学习条目「做一组相关的题」进来，直接开考，不再让用户选
+    this.autoStart = !!(options && (options.auto === '1' || options.auto === 1))
     if (options && options.notice) this.noticeId = options.notice
     if (options && options.c) {
       this.cat = decodeURIComponent(options.c)
@@ -61,6 +63,10 @@ Page({
         job = (last && list.indexOf(last) > -1) ? last : '全部'
       }
       this.setData({ job })
+      if (this.autoStart && this.data.mode === 'start') {
+        this.autoStart = false
+        this.start()
+      }
     }
     // 岗位跟「学习页 · 按岗位练题」同源，保证两边一致
     api.practiceGroups().then(res => {
@@ -70,6 +76,12 @@ Page({
       // 老后端没有 by=job，退回基础配置
       api.options().then(o => apply(o.jobs || [])).catch(() => apply([]))
     })
+  },
+
+  reset() {
+    this.cat = ''
+    this._catRetried = false
+    this.setData({ mode: 'start', catLabel: '', qs: [], cur: null, picked: -1, answered: false, score: 0, wrong: [] })
   },
 
   pickCount(e) {
@@ -85,6 +97,15 @@ Page({
     api.questions(count, job, this.cat).then(res => {
       wx.hideLoading()
       if (res.items && res.items.length) return this.begin(res.items)
+      // 分类下没有题（知识卡分类和题库分类不一定对得上）：退一步按岗位抽
+      if (this.cat && !this._catRetried) {
+        this._catRetried = true
+        const lost = this.cat
+        this.cat = ''
+        this.setData({ catLabel: '' })
+        wx.showToast({ title: '「' + lost + '」暂无题目，已按岗位抽题', icon: 'none', duration: 2200 })
+        return this.start()
+      }
       this.begin(this.localQuestions(job, count))
     }).catch(() => {
       wx.hideLoading()

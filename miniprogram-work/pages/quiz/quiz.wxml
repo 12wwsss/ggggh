@@ -42,7 +42,7 @@
     <view class="wrap">
       <view class="between head">
         <text class="small bold">第 {{idx + 1}} / {{qs.length}} 题</text>
-        <text class="tiny muted">{{cur.job}} · {{cur.c}}</text>
+        <text class="tiny muted">{{cur.job}} · {{cur.c}}<text wx:if="{{catLabel}}" bindtap="reset"> · 换一组</text></text>
       </view>
       <view class="bar"><view class="bar-in" style="width: {{(idx + 1) / qs.length * 100}}%"></view></view>
 
@@ -101,6 +101,7 @@
       </view>
 
       <view class="btn-primary" style="margin-top: 36rpx" bindtap="again">再来一组</view>
+      <view class="btn-ghost" style="margin-top: 20rpx" bindtap="reset">重新选择岗位/分类</view>
       <view class="btn-ghost" style="margin-top: 20rpx" bindtap="backHome">回首页</view>
       <view class="bottom-space"></view>
     </view>
