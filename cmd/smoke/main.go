@@ -712,6 +712,19 @@ func main() {
 	check(len(list1) > 0, fmt.Sprintf("相关题可抽取（%d 道）", len(list1)))
 	check(strings.Join(ids1, ",") == strings.Join(ids2, ","), "同一知识卡两次抽题一致")
 
+	// 今日练一练：同一天两次抽题一致
+	d1 := mustGet("/api/questions?daily=1&count=5", worker.token)
+	d2 := mustGet("/api/questions?daily=1&count=5", worker.token)
+	dids := func(m map[string]any) string {
+		items, _ := m["items"].([]any)
+		out := []string{}
+		for _, it := range items {
+			out = append(out, str(it.(map[string]any)["id"]))
+		}
+		return strings.Join(out, ",")
+	}
+	check(dids(d1) != "" && dids(d1) == dids(d2), "今日练一练当天抽题一致")
+
 	// 宣贯配套答题：指定题目 → 员工看到题数、可直接取题
 	_, qb2 := admin.call("GET", "/api/v1/quiz/questions", nil)
 	qList := asList(qb2)

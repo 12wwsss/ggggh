@@ -26,6 +26,7 @@ Page({
     // auto=1：从知识卡/学习条目「做一组相关的题」进来，直接开考，不再让用户选
     this.autoStart = !!(options && (options.auto === '1' || options.auto === 1))
     // related=1：知识卡「做一组相关的题」，按标题主题词匹配
+    this.daily = !!(options && (options.daily === '1' || options.daily === 1))
     if (options && (options.related === '1' || options.related === 1)) {
       this.relatedKw = options.kw ? decodeURIComponent(options.kw) : ''
       this.relatedOn = true
@@ -131,7 +132,7 @@ Page({
     wx.setStorageSync('quizJob', this.data.job)
     wx.showLoading({ title: '抽题中', mask: true })
     // 优先用后端题库（管理员在后台加的题立即生效）
-    api.questions(count, job, this.cat).then(res => {
+    api.questions(count, job, this.cat, this.daily).then(res => {
       wx.hideLoading()
       if (res.items && res.items.length) return this.begin(res.items)
       // 分类下没有题（知识卡分类和题库分类不一定对得上）：退一步按岗位抽
@@ -281,6 +282,13 @@ Page({
   },
 
   again() {
+    // 「再来一组」要换题：每日一组只在第一次进入时固定，重练走随机
+    this.daily = false
+    this.relatedOn = false
+    this.noticeId = ''
+    this._noticeTried = false
+    this._relatedTried = false
+    this._catRetried = false
     this.start()
   },
 

@@ -78,7 +78,8 @@ func (s *Server) compatQuestionBank(c *gin.Context) {
 		count = 5
 	}
 	all := c.Query("all") == "1"
-	list, err := s.Store.ListCompatQuestions(c.Request.Context(), job, strings.TrimSpace(c.Query("c")), all, count)
+	daily := c.Query("daily") == "1"
+	list, err := s.Store.ListCompatQuestions(c.Request.Context(), job, strings.TrimSpace(c.Query("c")), all, daily, count)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"ok": false, "message": "题库加载失败"})
 		return
@@ -731,7 +732,53 @@ func (s *Server) compatLearnRead(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"ok": true, "recorded": true})
 }
 
-// compatNoticeQuiz 宣贯配套答题：优先用管理员指定的题目，没指定就按岗位抽 5 道。
+// rankQuestions 按主题词给题库排序：命中越多越靠前，本岗位与分类加分，
+// 同分按题号，保证同一内容每次抽题结果一致。
+func rankQuestions(list []store.CompatQuestion, kw, cat string, myPosts []string, count int) []gin.H {
+	words := matchKeywords(kw + " " + cat)
+	type scored struct {
+		q store.CompatQuestion
+		n int
+	}
+	arr := make([]scored, 0, len(list))
+	for _, q := range list {
+		text := q.Stem + strings.Join(q.Options, "") + q.Analysis + q.Category
+		n := 0
+		for _, w := range words {
+			if strings.Contains(text, w) {
+				n++
+			}
+		}
+		if cat != "" && strings.Contains(text, cat) {
+			n += 2
+		}
+		for _, p := range myPosts {
+			if p != "" && q.Job == p {
+				n++
+			}
+		}
+		arr = append(arr, scored{q: q, n: n})
+	}
+	sort.SliceStable(arr, func(i, j int) bool {
+		if arr[i].n != arr[j].n {
+			return arr[i].n > arr[j].n
+		}
+		return arr[i].q.ID < arr[j].q.ID
+	})
+	items := make([]gin.H, 0, count)
+	for _, it := range arr {
+		if len(items) >= count {
+			break
+		}
+		items = append(items, gin.H{
+			"id": it.q.ID, "q": it.q.Stem, "o": it.q.Options, "a": letterIndex(it.q.Answer),
+			"e": it.q.Analysis, "c": it.q.Category, "job": it.q.Job,
+		})
+	}
+	return items
+}
+
+// compatNoticeQuiz 宣贯配套答题：优先用管理员指定的题目，没指定按宣贯标题主题词排序抽 5 道。
 func (s *Server) compatNoticeQuiz(c *gin.Context) {
 	u := s.compatCurrentUser(c)
 	if u == nil {
@@ -748,20 +795,23 @@ func (s *Server) compatNoticeQuiz(c *gin.Context) {
 		c.JSON(http.StatusNotFound, gin.H{"ok": false, "message": "宣贯不存在"})
 		return
 	}
+	var items []gin.H
 	list, err := s.Store.ListCompatQuestionsByIDs(c.Request.Context(), task.QuestionIDs)
-	if err != nil || len(list) == 0 {
-		list, err = s.Store.ListQuestionsForPosts(c.Request.Context(), postsOf(u), 5)
-	}
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"ok": false, "message": "题目加载失败"})
-		return
-	}
-	items := make([]gin.H, 0, len(list))
-	for _, q := range list {
-		items = append(items, gin.H{
-			"id": q.ID, "q": q.Stem, "o": q.Options, "a": letterIndex(q.Answer),
-			"e": q.Analysis, "c": q.Category, "job": q.Job,
-		})
+	if err == nil && len(list) > 0 {
+		items = make([]gin.H, 0, len(list))
+		for _, q := range list {
+			items = append(items, gin.H{
+				"id": q.ID, "q": q.Stem, "o": q.Options, "a": letterIndex(q.Answer),
+				"e": q.Analysis, "c": q.Category, "job": q.Job,
+			})
+		}
+	} else {
+		all, err2 := s.Store.ListPublishedQuestionsForRanking(c.Request.Context(), 300)
+		if err2 != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"ok": false, "message": "题目加载失败"})
+			return
+		}
+		items = rankQuestions(all, task.Title+" "+task.Content, "", postsOf(u), 5)
 	}
 	c.JSON(http.StatusOK, gin.H{"ok": true, "items": items, "title": task.Title})
 }

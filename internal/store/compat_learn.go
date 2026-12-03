@@ -20,9 +20,14 @@ type CompatQuestion struct {
 }
 
 // ListCompatQuestions 按岗位/分类取题；all=false 时随机取 count 道。
-func (s *Store) ListCompatQuestions(ctx context.Context, job, cat string, all bool, count int) ([]CompatQuestion, error) {
+func (s *Store) ListCompatQuestions(ctx context.Context, job, cat string, all, daily bool, count int) ([]CompatQuestion, error) {
 	if count <= 0 {
 		count = 5
+	}
+	orderBy := `order by q.id`
+	if daily {
+		// 每天一组固定题：同一天内顺序不变，第二天自动换
+		orderBy = `order by md5(current_date::text || q.id::text), q.id`
 	}
 	q := `select q.id, q.stem, q.options, q.answer, coalesce(q.analysis,''),
 		coalesce(nullif(q.job,''), li.post, ''), coalesce(nullif(q.category,''), li.category, '')
@@ -30,10 +35,14 @@ func (s *Store) ListCompatQuestions(ctx context.Context, job, cat string, all bo
 		where ($1='' or q.job=$1 or li.post=$1 or coalesce(q.job,li.post,'')='' or coalesce(q.job,li.post,'')='通用')
 		  and ($2='' or q.category=$2 or li.category=$2)
 		  and q.status='published'
-		order by q.id`
+		` + orderBy
 	args := []any{job, cat}
 	if !all {
-		q = `select * from (` + q + `) t order by random() limit $3`
+		if daily {
+			q = `select * from (` + q + `) t limit $3`
+		} else {
+			q = `select * from (` + q + `) t order by random() limit $3`
+		}
 		args = append(args, count)
 	}
 	rows, err := s.pool.Query(ctx, q, args...)

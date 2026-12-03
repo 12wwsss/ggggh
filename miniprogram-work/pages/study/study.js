@@ -73,7 +73,7 @@ Page({
   },
 
   startTest() {
-    wx.navigateTo({ url: '/pages/quiz/quiz?count=5' })
+    wx.navigateTo({ url: '/pages/quiz/quiz?daily=1&count=5' })
   },
 
   openLearn(e) {
@@ -122,7 +122,10 @@ Page({
     const it = this.data.learnCur
     if (!it) return
     this.setData({ learnOpen: false })
-    wx.navigateTo({ url: '/pages/quiz/quiz?auto=1&count=5&c=' + encodeURIComponent(it.category || '') })
+    let url = '/pages/quiz/quiz?auto=1&related=1&count=5'
+    if (it.title) url += '&kw=' + encodeURIComponent(it.title)
+    if (it.category) url += '&c=' + encodeURIComponent(it.category)
+    wx.navigateTo({ url })
   },
 
   retry() { this.fetch() }

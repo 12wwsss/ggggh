@@ -167,9 +167,10 @@ function notices(job) {
   return request('/api/notices' + q, {}, 'GET')
 }
 
-function questions(count, job, cat) {
+function questions(count, job, cat, daily) {
   let url = '/api/questions?job=' + encodeURIComponent(job || '') + '&count=' + (count || 5)
   if (cat) url += '&c=' + encodeURIComponent(cat)
+  if (daily) url += '&daily=1'
   return request(url, {}, 'GET')
 }
 
