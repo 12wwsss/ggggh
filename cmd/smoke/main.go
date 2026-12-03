@@ -725,6 +725,29 @@ func main() {
 	}
 	check(dids(d1) != "" && dids(d1) == dids(d2), "今日练一练当天抽题一致")
 
+	// 学习条目小测：条目关联题目优先；没有关联题时按标题相关排序（与网页端规则一致）
+	code, liq := admin.call("POST", "/api/v1/learn/items", map[string]any{
+		"title": "自检-条目小测规则", "category": "顶板管理", "content": "用于验证条目小测抽题规则",
+		"status": "published",
+	})
+	itemQID := int64(num(liq["id"]))
+	check(code == http.StatusOK && itemQID > 0, "可创建学习条目（小测用）")
+	if itemQID > 0 {
+		iq := mustGet(fmt.Sprintf("/api/learn/items/%d/quiz?count=5", itemQID), worker.token)
+		fallbackItems, _ := iq["items"].([]any)
+		check(len(fallbackItems) > 0, "条目无关联题时按相关排序抽题")
+		code, cq := admin.call("POST", fmt.Sprintf("/api/v1/quiz/questions?item_id=%d", itemQID), map[string]any{
+			"stem": "自检-条目专属题", "options": []string{"甲", "乙"}, "answer": "A", "analysis": "自检",
+		})
+		newQID := int64(num(cq["id"]))
+		if code == http.StatusOK && newQID > 0 {
+			_, _ = admin.call("POST", fmt.Sprintf("/api/v1/quiz/questions/%d/status", newQID), map[string]any{"status": "published"})
+			iq2 := mustGet(fmt.Sprintf("/api/learn/items/%d/quiz?count=5", itemQID), worker.token)
+			strictItems, _ := iq2["items"].([]any)
+			check(len(strictItems) == 1 && int64(num(strictItems[0].(map[string]any)["id"])) == newQID, "条目有专属题时只出专属题")
+		}
+	}
+
 	// 宣贯配套答题：指定题目 → 员工看到题数、可直接取题
 	_, qb2 := admin.call("GET", "/api/v1/quiz/questions", nil)
 	qList := asList(qb2)

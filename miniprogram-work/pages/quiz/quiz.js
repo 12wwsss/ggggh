@@ -27,6 +27,7 @@ Page({
     // auto=1：从知识卡/学习条目「做一组相关的题」进来，直接开考，不再让用户选
     this.autoStart = !!(options && (options.auto === '1' || options.auto === 1))
     // related=1：知识卡「做一组相关的题」，按标题主题词匹配
+    this.itemId = options && options.item ? options.item : ''
     this.daily = !!(options && (options.daily === '1' || options.daily === 1))
     if (options && (options.related === '1' || options.related === 1)) {
       this.relatedKw = options.kw ? decodeURIComponent(options.kw) : ''
@@ -98,6 +99,22 @@ Page({
   start() {
     const job = this.data.job === '全部' ? '' : this.data.job
     const count = this.data.count
+    // 学习条目小测：优先取条目关联题目（没有则由后端按标题相关排序）
+    if (this.itemId && !this._itemTried) {
+      this._itemTried = true
+      wx.showLoading({ title: '抽题中', mask: true })
+      api.itemQuiz(this.itemId, Math.min(10, Math.max(5, count))).then(res => {
+        wx.hideLoading()
+        if (res.items && res.items.length) return this.begin(res.items)
+        this.itemId = ''
+        this.start()
+      }).catch(() => {
+        wx.hideLoading()
+        this.itemId = ''
+        this.start()
+      })
+      return
+    }
     // 知识卡：按标题主题词匹配题目（同一张卡结果稳定）
     if (this.relatedOn && !this._relatedTried) {
       this._relatedTried = true
@@ -287,6 +304,8 @@ Page({
     this.daily = false
     this.relatedOn = false
     this.noticeId = ''
+    this.itemId = ''
+    this._itemTried = false
     this._noticeTried = false
     this._relatedTried = false
     this._catRetried = false

@@ -331,6 +331,10 @@ function saveProfile(payload) {
   return request('/api/profile', payload)
 }
 
+function itemQuiz(id, count) {
+  return request('/api/learn/items/' + encodeURIComponent(id) + '/quiz?count=' + (count || 5), {}, 'GET')
+}
+
 function relatedQuiz(kw, cat, count) {
   let url = '/api/quiz/related?kw=' + encodeURIComponent(kw || '') + '&count=' + (count || 5)
   if (cat) url += '&c=' + encodeURIComponent(cat)
@@ -350,7 +354,7 @@ function drillAnswer(id, choice) {
 }
 
 module.exports = {
-  relatedQuiz, noticeQuiz,
+  itemQuiz, relatedQuiz, noticeQuiz,
   drills, drillAnswer,
   wxLogin, login, firstPassword, me, media, absUrl, options, questionGroups, practiceGroups, jobQuestions, employeeSummary, learnRead, risks, learnItems, learnItemDetail, learnProgress, wrongList, wrongSet, examRecords, examReview, faq, examList, examStart, examSubmit,
   culture, cultureFeed, profile, saveProfile,

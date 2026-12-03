@@ -274,3 +274,24 @@ func (s *Store) ListPublishedQuestionsForRanking(ctx context.Context, limit int)
 	}
 	return out, rows.Err()
 }
+
+// ListCompatQuestionsByItemID 取某条学习条目关联的已发布题目。
+func (s *Store) ListCompatQuestionsByItemID(ctx context.Context, itemID int64) ([]CompatQuestion, error) {
+	rows, err := s.pool.Query(ctx, `select q.id, q.stem, q.options, q.answer, coalesce(q.analysis,''),
+		coalesce(nullif(q.job,''), li.post, ''), coalesce(nullif(q.category,''), li.category, '')
+		from quiz_question q left join learn_item li on li.id=q.item_id
+		where q.status='published' and q.item_id=$1 order by q.id`, itemID)
+	if err != nil {
+		return nil, wrapErr("查询条目题目", err)
+	}
+	defer rows.Close()
+	out := []CompatQuestion{}
+	for rows.Next() {
+		var q CompatQuestion
+		if err := rows.Scan(&q.ID, &q.Stem, &q.Options, &q.Answer, &q.Analysis, &q.Job, &q.Category); err != nil {
+			return out, err
+		}
+		out = append(out, q)
+	}
+	return out, rows.Err()
+}

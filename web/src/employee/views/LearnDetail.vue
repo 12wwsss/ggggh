@@ -113,6 +113,15 @@ async function openClause(ref) {
           >
             去小测（{{ questions.length }} 题）
           </van-button>
+          <van-button
+            v-else
+            plain
+            type="primary"
+            block
+            @click="router.push({ path: '/practice', query: { related: '1', kw: item.title, c: item.category || '' } })"
+          >
+            做一组相关的题
+          </van-button>
         </div>
         <div v-if="questions.length && !completed" class="muted" style="margin-top: 8px">
           完成学习后可参加小测

@@ -899,3 +899,56 @@ func (s *Server) compatRelatedQuiz(c *gin.Context) {
 	}
 	c.JSON(http.StatusOK, gin.H{"ok": true, "items": items, "keywords": words})
 }
+
+// compatLearnItemQuiz 学习条目小测：优先用条目关联的题目；
+// 没有关联题时按条目标题/分类做相关排序（与网页端一致）。
+func (s *Server) compatLearnItemQuiz(c *gin.Context) {
+	u := s.compatCurrentUser(c)
+	if u == nil {
+		c.JSON(http.StatusUnauthorized, gin.H{"ok": false, "message": "请先登录"})
+		return
+	}
+	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
+	if err != nil || id <= 0 {
+		c.JSON(http.StatusBadRequest, gin.H{"ok": false, "message": "参数不正确"})
+		return
+	}
+	count, _ := strconv.Atoi(c.Query("count"))
+	if count <= 0 {
+		count = 5
+	}
+	if count > 10 {
+		count = 10
+	}
+	item, err := s.Store.GetLearnItem(c.Request.Context(), id)
+	if err != nil || item.Status != "published" {
+		c.JSON(http.StatusNotFound, gin.H{"ok": false, "message": "学习条目不存在"})
+		return
+	}
+	list, err := s.Store.ListCompatQuestionsByItemID(c.Request.Context(), id)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"ok": false, "message": "题目加载失败"})
+		return
+	}
+	var items []gin.H
+	if len(list) > 0 {
+		items = make([]gin.H, 0, len(list))
+		for i, q := range list {
+			if i >= count {
+				break
+			}
+			items = append(items, gin.H{
+				"id": q.ID, "q": q.Stem, "o": q.Options, "a": letterIndex(q.Answer),
+				"e": q.Analysis, "c": q.Category, "job": q.Job,
+			})
+		}
+	} else {
+		all, err2 := s.Store.ListPublishedQuestionsForRanking(c.Request.Context(), 300)
+		if err2 != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"ok": false, "message": "题目加载失败"})
+			return
+		}
+		items = rankQuestions(all, item.Title+" "+item.Category, item.Category, postsOf(u), count)
+	}
+	c.JSON(http.StatusOK, gin.H{"ok": true, "items": items})
+}
