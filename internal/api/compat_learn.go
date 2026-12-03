@@ -462,11 +462,21 @@ func (s *Server) compatNoticeList(c *gin.Context) {
 		if acked {
 			rate = 100
 		}
+		// 配套答题题量：指定了题目就用指定数量，否则按岗位可抽题数
+		qn := len(t.QuestionIDs)
+		if qn == 0 {
+			if n, err := s.Store.CountQuestionsForPosts(c.Request.Context(), postsOf(u)); err == nil {
+				qn = n
+				if qn > 99 {
+					qn = 99
+				}
+			}
+		}
 		items = append(items, gin.H{
 			"id": t.ID, "tag": "宣贯", "title": t.Title, "deadline": deadline,
 			"body": []string{t.Content}, "points": []string{},
 			"done":  map[bool]int{true: 1, false: 0}[acked],
-			"total": 1, "rate": rate, "teams": []any{}, "questions": 0,
+			"total": 1, "rate": rate, "teams": []any{}, "questions": qn,
 			"require_ack": t.RequireAck, "my_status": t.MyStatus,
 		})
 	}
@@ -718,4 +728,39 @@ func (s *Server) compatLearnRead(c *gin.Context) {
 	}
 	_ = s.Store.MarkLearnRead(c.Request.Context(), u.ID, itemID, req.Minutes)
 	c.JSON(http.StatusOK, gin.H{"ok": true, "recorded": true})
+}
+
+// compatNoticeQuiz 宣贯配套答题：优先用管理员指定的题目，没指定就按岗位抽 5 道。
+func (s *Server) compatNoticeQuiz(c *gin.Context) {
+	u := s.compatCurrentUser(c)
+	if u == nil {
+		c.JSON(http.StatusUnauthorized, gin.H{"ok": false, "message": "请先登录"})
+		return
+	}
+	id, _ := strconv.ParseInt(c.Query("id"), 10, 64)
+	if id <= 0 {
+		c.JSON(http.StatusBadRequest, gin.H{"ok": false, "message": "参数不正确"})
+		return
+	}
+	task, err := s.Store.GetBroadcastTask(c.Request.Context(), id)
+	if err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"ok": false, "message": "宣贯不存在"})
+		return
+	}
+	list, err := s.Store.ListCompatQuestionsByIDs(c.Request.Context(), task.QuestionIDs)
+	if err != nil || len(list) == 0 {
+		list, err = s.Store.ListQuestionsForPosts(c.Request.Context(), postsOf(u), 5)
+	}
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"ok": false, "message": "题目加载失败"})
+		return
+	}
+	items := make([]gin.H, 0, len(list))
+	for _, q := range list {
+		items = append(items, gin.H{
+			"id": q.ID, "q": q.Stem, "o": q.Options, "a": letterIndex(q.Answer),
+			"e": q.Analysis, "c": q.Category, "job": q.Job,
+		})
+	}
+	c.JSON(http.StatusOK, gin.H{"ok": true, "items": items, "title": task.Title})
 }

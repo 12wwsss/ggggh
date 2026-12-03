@@ -91,6 +91,22 @@ Page({
   start() {
     const job = this.data.job === '全部' ? '' : this.data.job
     const count = this.data.count
+    // 从宣贯进来：优先用这条宣贯指定的题目；没有就按岗位抽
+    if (this.noticeId && !this._noticeTried) {
+      this._noticeTried = true
+      wx.showLoading({ title: '抽题中', mask: true })
+      api.noticeQuiz(this.noticeId).then(res => {
+        wx.hideLoading()
+        if (res.items && res.items.length) return this.begin(res.items)
+        this.noticeId = ''
+        this.start()
+      }).catch(() => {
+        wx.hideLoading()
+        this.noticeId = ''
+        this.start()
+      })
+      return
+    }
     wx.setStorageSync('quizJob', this.data.job)
     wx.showLoading({ title: '抽题中', mask: true })
     // 优先用后端题库（管理员在后台加的题立即生效）

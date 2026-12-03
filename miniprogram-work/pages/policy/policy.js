@@ -44,7 +44,9 @@ Page({
 
   startQuiz(e) {
     const id = e.currentTarget.dataset.id
-    wx.navigateTo({ url: '/pages/quiz/quiz?notice=' + id })
+    const it = (this.data.items || []).find(x => String(x.id) === String(id))
+    const n = (it && it.questions) || 5
+    wx.navigateTo({ url: '/pages/quiz/quiz?auto=1&notice=' + id + '&count=' + Math.min(10, Math.max(5, n)) })
   },
 
   /** 宣贯签收 */

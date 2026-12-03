@@ -330,6 +330,10 @@ function saveProfile(payload) {
   return request('/api/profile', payload)
 }
 
+function noticeQuiz(id) {
+  return request('/api/notice/quiz?id=' + encodeURIComponent(id), {}, 'GET')
+}
+
 function drills() {
   return request('/api/drills', {}, 'GET')
 }
@@ -339,6 +343,7 @@ function drillAnswer(id, choice) {
 }
 
 module.exports = {
+  noticeQuiz,
   drills, drillAnswer,
   wxLogin, login, firstPassword, me, media, absUrl, options, questionGroups, practiceGroups, jobQuestions, employeeSummary, learnRead, risks, learnItems, learnItemDetail, learnProgress, wrongList, wrongSet, examRecords, examReview, faq, examList, examStart, examSubmit,
   culture, cultureFeed, profile, saveProfile,

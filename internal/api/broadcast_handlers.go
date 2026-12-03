@@ -27,14 +27,15 @@ func (s *Server) listBroadcastTasks(c *gin.Context) {
 }
 
 type broadcastReq struct {
-	Title      string     `json:"title" binding:"required"`
-	Content    string     `json:"content" binding:"required"`
-	DocIDs     []int64    `json:"doc_ids"`
-	DeptIDs    []int64    `json:"dept_ids"`
-	PostIDs    []string   `json:"post_ids"`
-	RequireAck *bool      `json:"require_ack"`
-	Deadline   *time.Time `json:"deadline"`
-	Publish    bool       `json:"publish"`
+	Title       string     `json:"title" binding:"required"`
+	Content     string     `json:"content" binding:"required"`
+	DocIDs      []int64    `json:"doc_ids"`
+	DeptIDs     []int64    `json:"dept_ids"`
+	PostIDs     []string   `json:"post_ids"`
+	QuestionIDs []int64    `json:"question_ids"`
+	RequireAck  *bool      `json:"require_ack"`
+	Deadline    *time.Time `json:"deadline"`
+	Publish     bool       `json:"publish"`
 }
 
 func (s *Server) createBroadcast(c *gin.Context) {
@@ -53,6 +54,7 @@ func (s *Server) createBroadcast(c *gin.Context) {
 	id, err := s.Store.CreateBroadcast(c.Request.Context(), &model.BroadcastTask{
 		Title: req.Title, Content: req.Content, DocIDs: req.DocIDs, DeptIDs: req.DeptIDs,
 		PostIDs:     normalizePosts(req.PostIDs),
+		QuestionIDs: req.QuestionIDs,
 		PublisherID: &cl.UserID, RequireAck: requireAck, Deadline: req.Deadline, Status: status,
 	})
 	if err != nil {

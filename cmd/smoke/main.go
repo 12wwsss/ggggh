@@ -694,6 +694,33 @@ func main() {
 		}
 	}
 
+	// 宣贯配套答题：指定题目 → 员工看到题数、可直接取题
+	_, qb2 := admin.call("GET", "/api/v1/quiz/questions", nil)
+	qList := asList(qb2)
+	if len(qList) >= 1 {
+		q0 := int64(num(qList[0].(map[string]any)["id"]))
+		code, bq := admin.call("POST", "/api/v1/broadcast/tasks", map[string]any{
+			"title": "自检-宣贯配套答题", "content": "用于验证宣贯答题", "publish": true,
+			"question_ids": []int64{q0},
+		})
+		bqID := int64(num(bq["id"]))
+		check(code == http.StatusOK && bqID > 0, "宣贯可指定配套题目")
+		ns := mustGet("/api/notices", worker.token)
+		var hitQ int
+		foundBQ := false
+		nsItems, _ := ns["items"].([]any)
+		for _, it := range nsItems {
+			if m, ok := it.(map[string]any); ok && int64(num(m["id"])) == bqID {
+				foundBQ = true
+				hitQ = int(num(m["questions"]))
+			}
+		}
+		check(foundBQ && hitQ == 1, fmt.Sprintf("宣贯显示配套题数（%d）", hitQ))
+		nq := mustGet(fmt.Sprintf("/api/notice/quiz?id=%d", bqID), worker.token)
+		items, _ := nq["items"].([]any)
+		check(len(items) == 1, "宣贯答题可取到指定题目")
+	}
+
 	_, bc := admin.call("POST", "/api/v1/broadcast/tasks", map[string]any{
 		"title": "雨季顶板管理专项宣贯", "content": "各队组织学习顶板管理条款，班前会宣讲并签到。",
 		"doc_ids": []int64{docID}, "require_ack": true, "publish": true,

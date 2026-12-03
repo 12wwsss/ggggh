@@ -135,6 +135,7 @@ func New(cfg *config.Config, st *store.Store, svc *service.Service, mgr *auth.Ma
 	compat.GET("/content", s.compatContentList)
 	compat.GET("/content/:id", s.compatContentDetail)
 	compat.GET("/notices", s.compatNoticeList)
+	compat.GET("/notice/quiz", s.compatNoticeQuiz)
 	compat.POST("/notice/read", s.compatNoticeAck)
 	compat.GET("/learn/items", s.compatLearnItems)
 	compat.GET("/learn/items/:id", s.compatLearnItemDetail)

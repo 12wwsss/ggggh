@@ -226,7 +226,9 @@ type BroadcastTask struct {
 	DocIDs  []int64 `json:"doc_ids"`
 	DeptIDs []int64 `json:"dept_ids"`
 	// PostIDs 是岗位下发范围，空数组表示不限岗位；与 DeptIDs 同时为空表示全员。
-	PostIDs     []string   `json:"post_ids"`
+	PostIDs []string `json:"post_ids"`
+	// QuestionIDs 是宣贯配套答题的题目；为空时按岗位从题库抽题。
+	QuestionIDs []int64    `json:"question_ids"`
 	PublisherID *int64     `json:"publisher_id,omitempty"`
 	RequireAck  bool       `json:"require_ack"`
 	Deadline    *time.Time `json:"deadline,omitempty"`

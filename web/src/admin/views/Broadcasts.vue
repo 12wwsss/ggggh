@@ -18,10 +18,12 @@ const form = reactive({
   content: '',
   dept_ids: [],
   post_ids: [],
+  question_ids: [],
   require_ack: true,
   deadline: null,
   publish: true,
 })
+const allQuestions = ref([])
 const drafting = ref(false)
 const draftPoints = ref([])
 const draftNotice = ref('')
@@ -70,6 +72,12 @@ onMounted(async () => {
     posts.value = (data.list || []).filter((p) => p.status === 'active').map((p) => p.name)
   } catch {
     posts.value = []
+  }
+  try {
+    const data = await api.get('/api/v1/quiz/questions', { page_size: 500 })
+    allQuestions.value = data.list || data || []
+  } catch {
+    allQuestions.value = []
   }
 })
 
@@ -121,6 +129,7 @@ async function save() {
       content: form.content,
       dept_ids: form.dept_ids,
       post_ids: form.post_ids,
+      question_ids: form.question_ids,
       require_ack: form.require_ack,
       deadline: form.deadline ? new Date(form.deadline).toISOString() : null,
       publish: form.publish,
@@ -227,6 +236,12 @@ async function openRecords(row) {
         <el-form-item label="岗位">
           <el-select v-model="form.post_ids" multiple allow-create filterable placeholder="岗位，不选表示不限岗位" style="width: 100%">
             <el-option v-for="p in posts" :key="p" :label="p" :value="p" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="配套答题">
+          <el-select v-model="form.question_ids" multiple filterable style="width: 100%"
+                     placeholder="不选则按岗位从题库抽 5 道">
+            <el-option v-for="q in allQuestions" :key="q.id" :label="`#${q.id} ${q.stem}`" :value="q.id" />
           </el-select>
         </el-form-item>
         <el-form-item label="截止时间">
