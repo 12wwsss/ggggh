@@ -557,6 +557,7 @@ async function main() {
     ['/practice', '练题', '员工端练题可打开', 'employee-practice.png'],
     ['/drill', '隐患辨识训练', '员工端辨识训练可打开', 'employee-drill.png'],
     ['/practice?daily=1', '今日练一练', '每日练题可直接开考', 'employee-practice-daily.png'],
+    ['/bank', '题库浏览', '员工端题库浏览可打开', 'employee-bank.png'],
     ['/issues/new', '现场照片', '上报页支持照片与地点', 'employee-issue-new.png'],
     ['/settings', '帮助与设置', '员工端帮助与设置可打开', 'employee-settings.png'],
   ]) {

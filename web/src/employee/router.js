@@ -29,6 +29,7 @@ const routes = [
   { path: '/issues/new', name: 'issue-new', component: () => import('./views/IssueNew.vue'), meta: { title: '上报问题' } },
   { path: '/issues/:id', name: 'issue-detail', component: () => import('./views/IssueDetail.vue'), meta: { title: '问题详情' } },
   { path: '/password', name: 'password', component: () => import('./views/Password.vue'), meta: { title: '设置口令' } },
+  { path: '/bank', name: 'bank', component: () => import('./views/Bank.vue'), meta: { title: '题库浏览' } },
   { path: '/practice', name: 'practice', component: () => import('./views/Practice.vue'), meta: { title: '练题' } },
   { path: '/settings', name: 'settings', component: () => import('./views/Settings.vue'), meta: { title: '帮助与设置' } },
   { path: '/messages', name: 'messages', component: () => import('./views/Messages.vue'), meta: { title: '消息中心' } },

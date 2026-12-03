@@ -24,9 +24,12 @@ onMounted(async () => {
   <div class="page">
     <van-nav-bar title="岗位学习" />
     <div class="pad">
-      <van-button block plain type="primary" style="margin-bottom: 12px" @click="router.push({ path: '/practice', query: { daily: '1' } })">
-        今日练一练
-      </van-button>
+      <div class="row" style="gap: 8px; margin-bottom: 12px">
+        <van-button block plain type="primary" @click="router.push({ path: '/practice', query: { daily: '1' } })">
+          今日练一练
+        </van-button>
+        <van-button block plain @click="router.push('/bank')">题库浏览</van-button>
+      </div>
       <van-empty v-if="!loading && !items.length" description="暂无可学习条目" />
       <div v-for="it in items" :key="it.id" class="card" @click="router.push(`/learn/${it.id}`)">
         <div class="row-between">

@@ -108,6 +108,7 @@ async function logout() {
         <van-cell title="在线考试" is-link @click="router.push('/exams')" />
         <van-cell title="学习档案" is-link @click="router.push('/learn')" />
         <van-cell title="练题" is-link @click="router.push('/practice')" />
+        <van-cell title="题库浏览" is-link @click="router.push('/bank')" />
         <van-cell title="隐患辨识训练" is-link @click="router.push('/drill')" />
         <van-cell title="错题本" is-link @click="router.push('/wrong')" />
         <van-cell title="岗位风险" is-link @click="router.push('/risks')" />
