@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { showToast } from 'vant'
 import { api } from '../../shared/http'
+import { optionText } from '../../shared/format'
 
 const router = useRouter()
 const letters = 'ABCDEF'
@@ -37,7 +38,7 @@ async function load() {
       all: 1,
       job: job.value === '全部' ? '' : job.value,
     })
-    list.value = (r.items || []).map((q) => ({ ...q, options: q.o || [] }))
+    list.value = (r.items || []).map((q) => ({ ...q, options: (q.o || []).map(optionText) }))
   } catch (e) {
     showToast(e.message)
   } finally {

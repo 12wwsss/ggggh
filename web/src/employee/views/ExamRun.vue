@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { showDialog, showToast } from 'vant'
 import { api } from '../../shared/http'
-import { fmtDate } from '../../shared/format'
+import { fmtDate, optionText } from '../../shared/format'
 
 const route = useRoute()
 const router = useRouter()
@@ -38,7 +38,7 @@ onMounted(async () => {
     }
     const data = await api.post(`/api/v1/exam/papers/${route.params.id}/start`)
     paper.value = data.paper
-    questions.value = data.questions || []
+    questions.value = (data.questions || []).map((q) => ({ ...q, options: (q.options || []).map(optionText) }))
     remain.value = data.remaining_second || 0
     started.value = true
     const record = data.record
@@ -84,7 +84,7 @@ async function loadRecord(attemptNo) {
   const q = attemptNo ? `?attempt=${attemptNo}` : ''
   const data = await api.get(`/api/v1/exam/papers/${route.params.id}/record${q}`)
   paper.value = data.paper
-  questions.value = data.questions || []
+  questions.value = (data.questions || []).map((q) => ({ ...q, options: (q.options || []).map(optionText) }))
   attempts.value = data.attempts || []
   result.value = {
     score: data.record.score,

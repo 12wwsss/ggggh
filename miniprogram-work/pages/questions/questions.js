@@ -1,4 +1,5 @@
 const api = require('../../utils/api.js')
+const { optionText } = require('../../utils/fmt.js')
 
 Page({
   data: {
@@ -31,7 +32,7 @@ Page({
         job: it.job || '通用',
         a: typeof it.a === 'number' ? it.a : -1,
         rightKey: 'ABCD'[it.a] || '',
-        opts: (it.o || []).map((t, k) => ({ t, i: k, k: 'ABCD'[k] || '' }))
+        opts: (it.o || []).map((t, k) => ({ t: optionText(t), i: k, k: 'ABCD'[k] || '' }))
       }))
       this.setData({ items, open: -1, picked: -1, checked: false, loading: false })
     }).catch(e => {

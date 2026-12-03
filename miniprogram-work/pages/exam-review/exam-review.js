@@ -1,4 +1,5 @@
 const api = require('../../utils/api.js')
+const { optionText } = require('../../utils/fmt.js')
 
 Page({
   data: {
@@ -22,7 +23,8 @@ Page({
     api.examReview(id).then(res => {
       const result = res.result || {}
       const items = (res.detail || []).map((d, qi) => {
-        const opts = (d.o || []).map((text, oi) => {
+        const opts = (d.o || []).map((raw, oi) => {
+          const text = optionText(raw)
           const key = 'ABCDEF'[oi]
           let cls = ''
           if (oi === d.a) cls = 'correct'

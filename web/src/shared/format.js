@@ -69,3 +69,9 @@ export const learnStatus = {
   in_progress: { text: '学习中', type: 'warning' },
   completed: { text: '已完成', type: 'success' },
 }
+
+// 题库里部分选项自带 "A."/"B、" 前缀，渲染时统一去掉，避免出现「A. A. xxx」
+const OPTION_LABEL = /^\s*[A-Ha-h][.、)．:：]\s*/
+export function optionText(text) {
+  return String(text || '').replace(OPTION_LABEL, '')
+}

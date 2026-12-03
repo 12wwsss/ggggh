@@ -3,6 +3,7 @@ import { onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { showToast } from 'vant'
 import { api } from '../../shared/http'
+import { optionText } from '../../shared/format'
 
 const route = useRoute()
 const questions = ref([])
@@ -18,7 +19,8 @@ function letterOf(option, index) {
 onMounted(async () => {
   try {
     const qs = await api.get(`/api/v1/quiz/items/${route.params.id}/questions`)
-    questions.value = qs.list || qs || []
+    const raw = qs.list || qs || []
+    questions.value = raw.map((q) => ({ ...q, options: (q.options || []).map(optionText) }))
   } catch (e) {
     showToast(e.message)
   }

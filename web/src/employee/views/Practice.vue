@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { showToast } from 'vant'
 import { api } from '../../shared/http'
+import { optionText } from '../../shared/format'
 
 const router = useRouter()
 const route = useRoute()
@@ -51,7 +52,10 @@ async function preset(path, params) {
   loading.value = true
   try {
     const r = await api.get(path, params)
-    const items = (r.items || []).map((it) => ({ ...it, options: it.o || it.options || [] }))
+    const items = (r.items || []).map((it) => ({
+      ...it,
+      options: (it.o || it.options || []).map(optionText),
+    }))
     if (!items.length) {
       showToast('这里还没有题目，可以手动练题')
       return
@@ -71,7 +75,10 @@ async function start() {
   loading.value = true
   try {
     const r = await api.get('/api/questions', { job: job.value === '全部' ? '' : job.value, count: count.value })
-    const items = (r.items || []).map((q) => ({ ...q, options: q.o || q.options || [] }))
+    const items = (r.items || []).map((q) => ({
+      ...q,
+      options: (q.o || q.options || []).map(optionText),
+    }))
     if (!items.length) {
       showToast('这个岗位还没有题目')
       return

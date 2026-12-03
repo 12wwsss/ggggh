@@ -1,4 +1,5 @@
 const api = require('../../utils/api.js')
+const { optionText } = require('../../utils/fmt.js')
 
 Page({
   data: {
@@ -184,7 +185,7 @@ Page({
       curAns: 'ABCD'[q.a],
       picked: -1,
       answered: false,
-      opts: q.o.map((t, i) => ({ t, cls: '', idx: i, key: 'ABCD'[i] }))
+      opts: (q.o || []).map((t, i) => ({ t: optionText(t), cls: '', idx: i, key: 'ABCD'[i] }))
     })
   },
 
