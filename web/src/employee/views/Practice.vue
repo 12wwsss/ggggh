@@ -1,10 +1,11 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { showToast } from 'vant'
 import { api } from '../../shared/http'
 
 const router = useRouter()
+const route = useRoute()
 const letters = 'ABCDEF'
 const stage = ref('start') // start | run | result
 const jobs = ref([])
@@ -15,6 +16,9 @@ const questions = ref([])
 const answers = ref({})
 const result = ref(null)
 const loading = ref(false)
+const mode = ref('') // '' | daily | related | notice
+const modeLabel = ref('')
+const noticeId = ref('')
 
 const answeredCount = computed(() => Object.keys(answers.value).length)
 
@@ -25,7 +29,43 @@ onMounted(async () => {
   } catch {
     jobs.value = []
   }
+  // 从知识卡/宣贯/今日练一练进来：直接按对应规则抽题开考
+  const q = route.query
+  if (q.notice) {
+    mode.value = 'notice'
+    noticeId.value = String(q.notice)
+    modeLabel.value = '宣贯配套答题'
+    await preset('/api/notice/quiz', { id: q.notice })
+  } else if (String(q.related) === '1') {
+    mode.value = 'related'
+    modeLabel.value = '相关的题'
+    await preset('/api/quiz/related', { kw: q.kw || '', c: q.c || '', count: 5 })
+  } else if (String(q.daily) === '1') {
+    mode.value = 'daily'
+    modeLabel.value = '今日练一练'
+    await preset('/api/questions', { daily: 1, count: 5 })
+  }
 })
+
+async function preset(path, params) {
+  loading.value = true
+  try {
+    const r = await api.get(path, params)
+    const items = (r.items || []).map((it) => ({ ...it, options: it.o || it.options || [] }))
+    if (!items.length) {
+      showToast('这里还没有题目，可以手动练题')
+      return
+    }
+    questions.value = items
+    answers.value = {}
+    result.value = null
+    stage.value = 'run'
+  } catch (e) {
+    showToast(e.message)
+  } finally {
+    loading.value = false
+  }
+}
 
 async function start() {
   loading.value = true
@@ -67,7 +107,10 @@ async function submit() {
     result.value = { correct, total: questions.value.length, score }
     stage.value = 'result'
     api
-      .post('/api/quiz', { score, total: questions.value.length, job: job.value, wrong })
+      .post('/api/quiz', {
+        score, total: questions.value.length, job: job.value, wrong,
+        notice: noticeId.value || undefined,
+      })
       .catch(() => {})
   } catch (e) {
     showToast(e.message)
@@ -77,6 +120,9 @@ async function submit() {
 }
 
 function restart() {
+  mode.value = ''
+  modeLabel.value = ''
+  noticeId.value = ''
   stage.value = 'start'
   questions.value = []
   answers.value = {}
@@ -127,7 +173,9 @@ function restart() {
       </template>
 
       <template v-else-if="stage === 'run'">
-        <div class="muted" style="margin: 4px 0 10px">已答 {{ answeredCount }} / {{ questions.length }}</div>
+        <div class="muted" style="margin: 4px 0 10px">
+          <span v-if="modeLabel">{{ modeLabel }} · </span>已答 {{ answeredCount }} / {{ questions.length }}
+        </div>
         <div v-for="(q, qi) in questions" :key="q.id" class="card">
           <strong>{{ qi + 1 }}. {{ q.q }}</strong>
           <div

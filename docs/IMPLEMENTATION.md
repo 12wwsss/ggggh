@@ -130,6 +130,18 @@
 | 七（二）PDF 导入 | `parser.Pdf`（pdftotext） | 只抽文字层，段落按空行/每 8 行切块；扫描件明确报「需要 OCR」，不再谎报解析成功 |
 | 七（二）doc/wps 导入 | LibreOffice 子进程 | 服务器已装 `libreoffice-writer`；缺依赖时报错并提示安装命令 |
 
+## 网页端补齐练题入口（2026-12-03）
+
+小程序里的三个练题入口，网页端原来只有「手动练题」，现在补齐：
+
+| 入口 | 网页实现 |
+| --- | --- |
+| 知识卡「做一组相关的题」 | `CultureDetail` 加按钮 → `/practice?related=1&kw=标题&c=分类` |
+| 宣贯「开始答题 · N 题」 | `Broadcasts` 从 `/api/notices` 取真实题数，按钮 → `/practice?notice=id`；提交时带 `notice`，成绩计入该宣贯 |
+| 今日练一练 | 学习页加按钮 → `/practice?daily=1`；同一天同一组题 |
+
+`Practice.vue` 支持三种预设：`notice` / `related` / `daily`，有参数时直接开考；「再练一组」回到手动模式。
+
 ## 抽题规则统一（2026-12-03）
 
 | 入口 | 规则 |

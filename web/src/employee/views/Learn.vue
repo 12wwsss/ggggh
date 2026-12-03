@@ -24,6 +24,9 @@ onMounted(async () => {
   <div class="page">
     <van-nav-bar title="岗位学习" />
     <div class="pad">
+      <van-button block plain type="primary" style="margin-bottom: 12px" @click="router.push({ path: '/practice', query: { daily: '1' } })">
+        今日练一练
+      </van-button>
       <van-empty v-if="!loading && !items.length" description="暂无可学习条目" />
       <div v-for="it in items" :key="it.id" class="card" @click="router.push(`/learn/${it.id}`)">
         <div class="row-between">

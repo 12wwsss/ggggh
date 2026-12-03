@@ -61,6 +61,15 @@ onMounted(async () => {
         <div class="card" style="margin-top: 12px">
           <div class="muted" style="font-size: 13px">内容仅供参考，以规程原文和现场指令为准</div>
           <van-button block type="primary" style="margin-top: 12px" @click="askAI">问问 AI</van-button>
+      <van-button
+        block
+        plain
+        type="primary"
+        style="margin-top: 10px"
+        @click="router.push({ path: '/practice', query: { related: '1', kw: item.title, c: item.cat || '' } })"
+      >
+        做一组相关的题
+      </van-button>
         </div>
       </template>
       <div v-else-if="loading" class="muted pad">加载中…</div>

@@ -1,12 +1,15 @@
 <script setup>
 import { onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { showToast } from 'vant'
 import { api } from '../../shared/http'
 import { fmtDate } from '../../shared/format'
 
+const router = useRouter()
 const list = ref([])
 const loading = ref(true)
 const busy = ref(0)
+const quizCount = ref({})
 
 async function load() {
   loading.value = true
@@ -19,7 +22,17 @@ async function load() {
   }
 }
 
-onMounted(load)
+onMounted(async () => {
+  await load()
+  try {
+    const r = await api.get('/api/notices')
+    const map = {}
+    for (const it of r.items || []) map[it.id] = it.questions || 0
+    quizCount.value = map
+  } catch {
+    quizCount.value = {}
+  }
+})
 
 async function ack(task) {
   busy.value = task.id
@@ -54,6 +67,12 @@ function deadLineText(task) {
         </div>
         <div class="muted" style="margin-top: 8px">{{ deadLineText(t) }}</div>
         <div style="margin-top: 10px; line-height: 1.8; white-space: pre-wrap">{{ t.content }}</div>
+        <div v-if="(quizCount[t.id] || 0) > 0" style="margin-top: 12px">
+          <van-button block plain type="primary" size="small" @click="router.push({ path: '/practice', query: { notice: t.id } })">
+            开始答题 · {{ quizCount[t.id] }} 题
+          </van-button>
+        </div>
+
         <div v-if="t.my_status !== 'ack'" style="margin-top: 12px">
           <van-button block type="primary" size="small" :loading="busy === t.id" @click="ack(t)">
             确认签收
