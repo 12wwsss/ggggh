@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"math"
 	"net/http"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -763,4 +764,88 @@ func (s *Server) compatNoticeQuiz(c *gin.Context) {
 		})
 	}
 	c.JSON(http.StatusOK, gin.H{"ok": true, "items": items, "title": task.Title})
+}
+
+// domainKeywords 是煤矿题库里常见的主题词，用于把知识卡和题目对上。
+var domainKeywords = []string{
+	"瓦斯", "超限", "顶板", "支护", "冒顶", "片帮", "敲帮问顶", "临时支护",
+	"通风", "停风", "局扇", "风量", "机电", "电气", "检修", "停电", "送电", "闭锁",
+	"运输", "皮带", "绞车", "提升", "爆破", "火工", "防治水", "透水", "水害",
+	"防灭火", "火灾", "粉尘", "职业健康", "规程", "交接班", "隐患", "三违", "应急", "撤离",
+}
+
+func matchKeywords(text string) []string {
+	out := []string{}
+	for _, k := range domainKeywords {
+		if strings.Contains(text, k) {
+			out = append(out, k)
+		}
+	}
+	return out
+}
+
+// compatRelatedQuiz 知识卡「做一组相关的题」：按标题里的主题词匹配题目，
+// 同样的知识卡每次抽到的题一致（先按匹配度、再按题号），避免每次都不一样。
+func (s *Server) compatRelatedQuiz(c *gin.Context) {
+	u := s.compatCurrentUser(c)
+	if u == nil {
+		c.JSON(http.StatusUnauthorized, gin.H{"ok": false, "message": "请先登录"})
+		return
+	}
+	kw := strings.TrimSpace(c.Query("kw"))
+	cat := strings.TrimSpace(c.Query("c"))
+	count, _ := strconv.Atoi(c.Query("count"))
+	if count <= 0 {
+		count = 5
+	}
+	if count > 10 {
+		count = 10
+	}
+	list, err := s.Store.ListPublishedQuestionsForRanking(c.Request.Context(), 300)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"ok": false, "message": "题目加载失败"})
+		return
+	}
+	words := matchKeywords(kw + " " + cat)
+	myPosts := postsOf(u)
+	type scored struct {
+		q store.CompatQuestion
+		n int
+	}
+	arr := make([]scored, 0, len(list))
+	for _, q := range list {
+		text := q.Stem + strings.Join(q.Options, "") + q.Analysis + q.Category
+		n := 0
+		for _, w := range words {
+			if strings.Contains(text, w) {
+				n++
+			}
+		}
+		if cat != "" && strings.Contains(text, cat) {
+			n += 2
+		}
+		for _, p := range myPosts {
+			if p != "" && q.Job == p {
+				n++
+			}
+		}
+		arr = append(arr, scored{q: q, n: n})
+	}
+	sort.SliceStable(arr, func(i, j int) bool {
+		if arr[i].n != arr[j].n {
+			return arr[i].n > arr[j].n
+		}
+		return arr[i].q.ID < arr[j].q.ID
+	})
+	items := make([]gin.H, 0, count)
+	for _, it := range arr {
+		if len(items) >= count {
+			break
+		}
+		items = append(items, gin.H{
+			"id": it.q.ID, "q": it.q.Stem, "o": it.q.Options, "a": letterIndex(it.q.Answer),
+			"e": it.q.Analysis, "c": it.q.Category, "job": it.q.Job,
+		})
+	}
+	c.JSON(http.StatusOK, gin.H{"ok": true, "items": items, "keywords": words})
 }

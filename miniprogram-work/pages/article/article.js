@@ -38,10 +38,10 @@ Page({
 
   toQuiz() {
     const it = this.data.item || {}
-    // 优先用文章分类（如 通风瓦斯），没有分类才按岗位抽
-    const cat = it.cat && it.cat !== '知识卡' ? it.cat : ''
-    let url = '/pages/quiz/quiz?auto=1&count=5'
-    if (cat) url += '&c=' + encodeURIComponent(cat)
+    // 按标题里的主题词匹配题目：同一张卡每次抽到的题一致
+    let url = '/pages/quiz/quiz?auto=1&related=1&count=5'
+    if (it.title) url += '&kw=' + encodeURIComponent(it.title)
+    if (it.cat && it.cat !== '知识卡') url += '&c=' + encodeURIComponent(it.cat)
     if (it.post) url += '&job=' + encodeURIComponent(it.post)
     wx.navigateTo({ url })
   },

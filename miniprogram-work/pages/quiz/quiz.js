@@ -25,6 +25,11 @@ Page({
     this.wantJob = options && options.job ? decodeURIComponent(options.job) : ''
     // auto=1：从知识卡/学习条目「做一组相关的题」进来，直接开考，不再让用户选
     this.autoStart = !!(options && (options.auto === '1' || options.auto === 1))
+    // related=1：知识卡「做一组相关的题」，按标题主题词匹配
+    if (options && (options.related === '1' || options.related === 1)) {
+      this.relatedKw = options.kw ? decodeURIComponent(options.kw) : ''
+      this.relatedOn = true
+    }
     if (options && options.notice) this.noticeId = options.notice
     if (options && options.c) {
       this.cat = decodeURIComponent(options.c)
@@ -91,6 +96,22 @@ Page({
   start() {
     const job = this.data.job === '全部' ? '' : this.data.job
     const count = this.data.count
+    // 知识卡：按标题主题词匹配题目（同一张卡结果稳定）
+    if (this.relatedOn && !this._relatedTried) {
+      this._relatedTried = true
+      wx.showLoading({ title: '抽题中', mask: true })
+      api.relatedQuiz(this.relatedKw, this.cat, Math.min(10, Math.max(5, count))).then(res => {
+        wx.hideLoading()
+        if (res.items && res.items.length) return this.begin(res.items)
+        this.relatedOn = false
+        this.start()
+      }).catch(() => {
+        wx.hideLoading()
+        this.relatedOn = false
+        this.start()
+      })
+      return
+    }
     // 从宣贯进来：优先用这条宣贯指定的题目；没有就按岗位抽
     if (this.noticeId && !this._noticeTried) {
       this._noticeTried = true

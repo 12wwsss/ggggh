@@ -96,6 +96,7 @@ func New(cfg *config.Config, st *store.Store, svc *service.Service, mgr *auth.Ma
 	compat.GET("/profile", s.compatProfile)
 	compat.POST("/profile", s.compatSaveProfile)
 	compat.GET("/quiz/stats", s.compatQuizStatsReal)
+	compat.GET("/quiz/related", s.compatRelatedQuiz)
 	compat.POST("/quiz", s.compatQuizSubmit)
 	compat.GET("/qgroups", s.compatQuestionGroups)
 	compat.GET("/questions", s.compatQuestionBank)

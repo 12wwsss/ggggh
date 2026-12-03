@@ -250,3 +250,27 @@ func (s *Store) ListCompatQuestionsByIDs(ctx context.Context, ids []int64) ([]Co
 	}
 	return out, rows.Err()
 }
+
+// ListPublishedQuestionsForRanking 取全部已发布题目，供“相关题”按关键词排序。
+func (s *Store) ListPublishedQuestionsForRanking(ctx context.Context, limit int) ([]CompatQuestion, error) {
+	if limit <= 0 || limit > 1000 {
+		limit = 300
+	}
+	rows, err := s.pool.Query(ctx, `select q.id, q.stem, q.options, q.answer, coalesce(q.analysis,''),
+		coalesce(nullif(q.job,''), li.post, ''), coalesce(nullif(q.category,''), li.category, '')
+		from quiz_question q left join learn_item li on li.id=q.item_id
+		where q.status='published' order by q.id limit $1`, limit)
+	if err != nil {
+		return nil, wrapErr("查询题库", err)
+	}
+	defer rows.Close()
+	out := []CompatQuestion{}
+	for rows.Next() {
+		var q CompatQuestion
+		if err := rows.Scan(&q.ID, &q.Stem, &q.Options, &q.Answer, &q.Analysis, &q.Job, &q.Category); err != nil {
+			return out, err
+		}
+		out = append(out, q)
+	}
+	return out, rows.Err()
+}

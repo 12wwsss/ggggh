@@ -11,6 +11,7 @@ import (
 	"io"
 	"mime/multipart"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -693,6 +694,23 @@ func main() {
 			check(code == http.StatusOK && sub["score"] != nil, "小测提交并计分")
 		}
 	}
+
+	// 知识卡「做一组相关的题」：同一张卡两次抽到的题一致，且优先命中主题词
+	kw := url.QueryEscape("一张图看懂瓦斯超限处置")
+	r1 := mustGet("/api/quiz/related?kw="+kw+"&count=5", worker.token)
+	r2 := mustGet("/api/quiz/related?kw="+kw+"&count=5", worker.token)
+	list1, _ := r1["items"].([]any)
+	list2, _ := r2["items"].([]any)
+	ids1 := []string{}
+	ids2 := []string{}
+	for _, it := range list1 {
+		ids1 = append(ids1, str(it.(map[string]any)["id"]))
+	}
+	for _, it := range list2 {
+		ids2 = append(ids2, str(it.(map[string]any)["id"]))
+	}
+	check(len(list1) > 0, fmt.Sprintf("相关题可抽取（%d 道）", len(list1)))
+	check(strings.Join(ids1, ",") == strings.Join(ids2, ","), "同一知识卡两次抽题一致")
 
 	// 宣贯配套答题：指定题目 → 员工看到题数、可直接取题
 	_, qb2 := admin.call("GET", "/api/v1/quiz/questions", nil)
