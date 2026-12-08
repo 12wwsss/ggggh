@@ -40,6 +40,7 @@ Page({
     const it = this.data.item || {}
     // 按标题里的主题词匹配题目：同一张卡每次抽到的题一致
     let url = '/pages/quiz/quiz?auto=1&related=1&count=5'
+    if (it.id) url += '&content=' + encodeURIComponent(it.id)
     if (it.title) url += '&kw=' + encodeURIComponent(it.title)
     const topic = it.topic || (it.cat && it.cat !== '知识卡' ? it.cat : '')
     if (topic) url += '&c=' + encodeURIComponent(topic)

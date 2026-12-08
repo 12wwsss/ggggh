@@ -844,12 +844,27 @@ func (s *Server) compatRelatedQuiz(c *gin.Context) {
 	}
 	kw := strings.TrimSpace(c.Query("kw"))
 	cat := strings.TrimSpace(c.Query("c"))
+	contentID := strings.TrimSpace(c.Query("content"))
 	count, _ := strconv.Atoi(c.Query("count"))
 	if count <= 0 {
 		count = 5
 	}
 	if count > 10 {
 		count = 10
+	}
+	// 内容手工关联了题目：优先用关联题，不再按关键词猜
+	if contentID != "" {
+		if linked, err := s.Store.CompatQuestionsByContent(c.Request.Context(), contentID, count); err == nil && len(linked) > 0 {
+			items := make([]gin.H, 0, len(linked))
+			for _, q := range linked {
+				items = append(items, gin.H{
+					"id": q.ID, "q": q.Stem, "o": q.Options, "a": letterIndex(q.Answer),
+					"e": q.Analysis, "c": q.Category, "job": q.Job,
+				})
+			}
+			c.JSON(http.StatusOK, gin.H{"ok": true, "items": items, "keywords": []string{}, "linked": true})
+			return
+		}
 	}
 	list, err := s.Store.ListPublishedQuestionsForRanking(c.Request.Context(), 300)
 	if err != nil {

@@ -9,6 +9,7 @@ const STATUS = { draft: '草稿', published: '已发布', archived: '已下架' 
 const CATS = ['案例', '安全月', '寄语', '光荣榜', '知识卡', '规程宣贯', '警示教育']
 const TOPICS = ['顶板管理', '通风瓦斯', '机电运输', '防治水', '爆破', '职业健康', '通用']
 const topics = ref([...TOPICS])
+const allQuestions = ref([])
 
 const rows = ref([])
 const loading = ref(false)
@@ -29,6 +30,7 @@ const form = reactive({
   ask: '',
   sort: 0,
   status: 'published',
+  question_ids: [],
 })
 
 const dialogTitle = computed(() => (form.id ? '编辑内容' : '新建内容'))
@@ -59,6 +61,7 @@ function reset() {
     ask: '',
     sort: 0,
     status: 'published',
+    question_ids: [],
   })
 }
 
@@ -80,6 +83,7 @@ function openEdit(row) {
     date: p.date || '',
     minutes: p.minutes || 0,
     ask: p.ask || '',
+    question_ids: [...(row.question_ids || [])],
     sort: row.sort || 0,
     status: row.status || 'published',
   })
@@ -91,8 +95,9 @@ async function save() {
   if (!form.body.trim()) return ElMessage.warning('正文不能为空')
   saving.value = true
   try {
-    await api.post('/api/v1/content', { ...form })
-    ElMessage.success('已保存')
+    const res = await api.post('/api/v1/content', { ...form })
+    if (res?.warning) ElMessage.warning(res.warning)
+    else ElMessage.success('已保存')
     dialog.value = false
     await load()
   } catch (e) {
@@ -147,6 +152,13 @@ onMounted(async () => {
     const o = await api.get('/api/options')
     if (o.topics && o.topics.length) topics.value = o.topics
   } catch {}
+  try {
+    const qs = await api.get('/api/v1/quiz/questions')
+    const list = qs.list || qs || []
+    allQuestions.value = list.filter((q) => q.status === 'published')
+  } catch {
+    allQuestions.value = []
+  }
 })
 </script>
 
@@ -176,6 +188,9 @@ onMounted(async () => {
       <el-table-column prop="cat" label="分类" width="100" />
         <el-table-column label="主题" width="110">
           <template #default="{ row }">{{ row.topic || '通用' }}</template>
+        </el-table-column>
+        <el-table-column label="配套题" width="90">
+          <template #default="{ row }">{{ (row.question_ids || []).length || '按主题' }}</template>
         </el-table-column>
       <el-table-column prop="title" label="标题" min-width="260" show-overflow-tooltip />
       <el-table-column label="摘要" min-width="220" show-overflow-tooltip>
@@ -216,6 +231,12 @@ onMounted(async () => {
           </el-select>
           <el-select v-model="form.cat" allow-create filterable style="width: 200px">
             <el-option v-for="c in CATS" :key="c" :label="c" :value="c" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="配套题目">
+          <el-select v-model="form.question_ids" multiple filterable style="width: 100%"
+                     placeholder="可选；不选则按主题自动匹配">
+            <el-option v-for="q in allQuestions" :key="q.id" :label="`#${q.id} ${q.stem}`" :value="q.id" />
           </el-select>
         </el-form-item>
         <el-form-item label="标题"><el-input v-model="form.title" /></el-form-item>

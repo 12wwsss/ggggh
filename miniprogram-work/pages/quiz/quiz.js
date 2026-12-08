@@ -31,6 +31,7 @@ Page({
     this.daily = !!(options && (options.daily === '1' || options.daily === 1))
     if (options && (options.related === '1' || options.related === 1)) {
       this.relatedKw = options.kw ? decodeURIComponent(options.kw) : ''
+      this.relatedContent = options.content ? options.content : ''
       this.relatedOn = true
     }
     if (options && options.notice) this.noticeId = options.notice
@@ -119,7 +120,7 @@ Page({
     if (this.relatedOn && !this._relatedTried) {
       this._relatedTried = true
       wx.showLoading({ title: '抽题中', mask: true })
-      api.relatedQuiz(this.relatedKw, this.cat, Math.min(10, Math.max(5, count))).then(res => {
+      api.relatedQuiz(this.relatedKw, this.cat, Math.min(10, Math.max(5, count)), this.relatedContent).then(res => {
         wx.hideLoading()
         if (res.items && res.items.length) return this.begin(res.items)
         this.relatedOn = false

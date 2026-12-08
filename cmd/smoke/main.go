@@ -747,6 +747,22 @@ func main() {
 		_ = cc
 	}
 
+	// 内容配套题目：手工关联后，相关题接口优先返回关联题
+	if len(qids) >= 1 {
+		firstQ := int64(num(qids[0]))
+		code, cq := admin.call("POST", "/api/v1/content", map[string]any{
+			"kind": "article", "cat": "知识卡", "topic": "通风瓦斯", "title": "自检-内容配题",
+			"body": "内容配题自检", "status": "published", "question_ids": []int64{firstQ},
+		})
+		cid := str(cq["id"])
+		check(code == http.StatusOK && cid != "", "内容可关联配套题目")
+		if cid != "" {
+			rel := mustGet("/api/quiz/related?content="+cid+"&count=5", worker.token)
+			items, _ := rel["items"].([]any)
+			check(len(items) == 1 && int64(num(items[0].(map[string]any)["id"])) == firstQ, "相关内容优先返回关联题")
+		}
+	}
+
 	// 学习条目小测：条目关联题目优先；没有关联题时按标题相关排序（与网页端规则一致）
 	code, liq := admin.call("POST", "/api/v1/learn/items", map[string]any{
 		"title": "自检-条目小测规则", "category": "顶板管理", "content": "用于验证条目小测抽题规则",

@@ -335,9 +335,10 @@ function itemQuiz(id, count) {
   return request('/api/learn/items/' + encodeURIComponent(id) + '/quiz?count=' + (count || 5), {}, 'GET')
 }
 
-function relatedQuiz(kw, cat, count) {
+function relatedQuiz(kw, cat, count, content) {
   let url = '/api/quiz/related?kw=' + encodeURIComponent(kw || '') + '&count=' + (count || 5)
   if (cat) url += '&c=' + encodeURIComponent(cat)
+  if (content) url += '&content=' + encodeURIComponent(content)
   return request(url, {}, 'GET')
 }
 

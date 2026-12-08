@@ -12,15 +12,17 @@ import (
 // ContentItem 是安全文化 / 图文 / 宣贯类内容条目。
 // payload 存页面直接需要的对象（body、summary、date…），避免为每种内容建表。
 type ContentItem struct {
-	ID        string         `json:"id"`
-	Kind      string         `json:"kind"`
-	Cat       string         `json:"cat"`
-	Topic     string         `json:"topic"`
-	Title     string         `json:"title"`
-	Sort      int            `json:"sort"`
-	Status    string         `json:"status"`
-	Payload   map[string]any `json:"payload"`
-	UpdatedAt time.Time      `json:"updated_at"`
+	ID      string         `json:"id"`
+	Kind    string         `json:"kind"`
+	Cat     string         `json:"cat"`
+	Topic   string         `json:"topic"`
+	Title   string         `json:"title"`
+	Sort    int            `json:"sort"`
+	Status  string         `json:"status"`
+	Payload map[string]any `json:"payload"`
+	// QuestionIDs 是内容配套题目（列表页用）。
+	QuestionIDs []int64   `json:"question_ids"`
+	UpdatedAt   time.Time `json:"updated_at"`
 }
 
 // normalizeContentBody 统一把 body 规范成段落数组。

@@ -40,7 +40,7 @@ onMounted(async () => {
   } else if (String(q.related) === '1') {
     mode.value = 'related'
     modeLabel.value = '相关的题'
-    await preset('/api/quiz/related', { kw: q.kw || '', c: q.c || '', count: 5 })
+    await preset('/api/quiz/related', { content: q.content || '', kw: q.kw || '', c: q.c || '', count: 5 })
   } else if (String(q.daily) === '1') {
     mode.value = 'daily'
     modeLabel.value = '今日练一练'
