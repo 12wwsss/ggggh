@@ -358,6 +358,20 @@ async function main() {
   const examPostOpts = await cdp.evaluate(`document.querySelectorAll('.el-select-dropdown__item').length`)
   check(examPostOpts > 0, `试卷岗位下拉有数据（${examPostOpts} 项）`)
   await cdp.evaluate(`(() => { const b = document.querySelector('.el-dialog__headerbtn'); if (b) b.click(); return true })()`)
+
+  // 安全文化内容：新建弹窗要按「类型+主题+正文」组织，而不是数据库字段
+  await cdp.send('Page.navigate', { url: `${base}/admin/content` })
+  await sleep(2000)
+  await cdp.evaluate(
+    `(() => { const b = [...document.querySelectorAll('button')].find((x) => x.textContent.includes('新建内容')); if (b) { b.click(); return true } return false })()`,
+  )
+  await sleep(800)
+  text = await cdp.evaluate('document.body.innerText')
+  check(
+    text.includes('内容类型') && text.includes('主题') && text.includes('配套题目') && text.includes('预览'),
+    '内容表单按实际发布流程组织',
+  )
+  await cdp.evaluate(`(() => { const b = document.querySelector('.el-dialog__headerbtn'); if (b) b.click(); return true })()`)
   shot = await cdp.send('Page.captureScreenshot', { format: 'png' })
   writeFileSync(join(shotDir, 'admin-dashboard.png'), Buffer.from(shot.data, 'base64'))
 

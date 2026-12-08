@@ -213,7 +213,9 @@ async function remove(row) {
           <el-input v-model="uploadForm.title" placeholder="默认取文件名" />
         </el-form-item>
         <el-form-item label="分类">
-          <el-input v-model="uploadForm.category" placeholder="规程 / 制度 / 操作规程 / 事故案例 / FAQ" />
+          <el-select v-model="uploadForm.category" filterable allow-create default-first-option style="width: 100%">
+            <el-option v-for="c in ['规程', '制度', '操作规程', '事故案例', 'FAQ']" :key="c" :label="c" :value="c" />
+          </el-select>
         </el-form-item>
         <el-form-item label="适用岗位">
           <el-select v-model="uploadForm.post" clearable placeholder="全员可见" style="width: 100%">

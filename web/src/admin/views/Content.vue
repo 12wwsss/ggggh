@@ -4,36 +4,59 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { api } from '../../shared/http'
 import { fmtTime } from '../../shared/format'
 
-const KIND = { article: '图文', culture: '安全文化', notice: '宣贯解读' }
 const STATUS = { draft: '草稿', published: '已发布', archived: '已下架' }
-const CATS = ['案例', '安全月', '寄语', '光荣榜', '知识卡', '规程宣贯', '警示教育']
-const TOPICS = ['顶板管理', '通风瓦斯', '机电运输', '防治水', '爆破', '职业健康', '通用']
-const topics = ref([...TOPICS])
-const allQuestions = ref([])
+const KIND_FILTER = { article: '图文', culture: '安全文化', notice: '宣贯解读' }
 
+// 内容类型直接对应矿上实际在发的几类稿子，内部再映射到 kind/cat/tag，业务人员不用理解这些字段。
+const TYPES = [
+  { key: 'case', label: '事故案例', kind: 'article', cat: '案例', tag: '案例', ask: '这起事故的主要原因是什么？' },
+  { key: 'card', label: '知识卡', kind: 'article', cat: '知识卡', tag: '知识卡', ask: '这张知识卡的关键步骤是什么？' },
+  { key: 'rule', label: '规程解读', kind: 'notice', cat: '规程宣贯', tag: '宣贯解读', ask: '这条制度的关键要求是什么？' },
+  { key: 'month', label: '安全月活动', kind: 'culture', cat: '安全月', tag: '安全月', ask: '这次安全月活动要做什么？' },
+  { key: 'honor', label: '光荣榜', kind: 'culture', cat: '光荣榜', tag: '光荣榜', ask: '这次表彰的是谁、做了什么？' },
+  { key: 'words', label: '领导寄语', kind: 'culture', cat: '寄语', tag: '寄语', ask: '这段寄语强调了什么？' },
+]
+
+const topics = ref([])
+const allQuestions = ref([])
 const rows = ref([])
 const loading = ref(false)
 const filter = reactive({ kind: '', status: '' })
 const dialog = ref(false)
+const preview = ref(false)
 const saving = ref(false)
+const uploading = ref(false)
+const fileInput = ref(null)
+
 const form = reactive({
   id: '',
-  kind: 'article',
-  cat: '案例',
+  typeKey: 'case',
   topic: '通用',
   title: '',
-  tag: '',
-  summary: '',
   body: '',
-  date: '',
-  minutes: 2,
-  ask: '',
-  sort: 0,
-  status: 'published',
+  cover: '',
+  summary: '',
   question_ids: [],
+  status: 'published',
 })
 
 const dialogTitle = computed(() => (form.id ? '编辑内容' : '新建内容'))
+const typeDef = computed(() => TYPES.find((t) => t.key === form.typeKey) || TYPES[0])
+const paragraphs = computed(() =>
+  form.body.split(/\r?\n/).map((s) => s.trim()).filter(Boolean),
+)
+
+function typeOf(row) {
+  return (
+    TYPES.find((t) => t.cat === row.cat && t.kind === row.kind) ||
+    TYPES.find((t) => t.kind === row.kind) ||
+    TYPES[0]
+  )
+}
+
+function typeLabel(row) {
+  return typeOf(row).label
+}
 
 async function load() {
   loading.value = true
@@ -50,18 +73,14 @@ async function load() {
 function reset() {
   Object.assign(form, {
     id: '',
-    kind: 'article',
-    cat: '案例',
+    typeKey: 'case',
+    topic: '通用',
     title: '',
-    tag: '',
-    summary: '',
     body: '',
-    date: new Date().toISOString().slice(0, 10),
-    minutes: 2,
-    ask: '',
-    sort: 0,
-    status: 'published',
+    cover: '',
+    summary: '',
     question_ids: [],
+    status: 'published',
   })
 }
 
@@ -72,32 +91,92 @@ function openCreate() {
 
 function openEdit(row) {
   const p = row.payload || {}
+  reset()
   Object.assign(form, {
     id: row.id,
-    kind: row.kind,
-    cat: row.cat || p.cat || '',
-    title: row.title || p.title || '',
-    tag: p.tag || '',
-    summary: p.summary || '',
+    typeKey: typeOf(row).key,
+    topic: p.topic || '通用',
+    title: row.title || '',
     body: Array.isArray(p.body) ? p.body.join('\n') : p.body || '',
-    date: p.date || '',
-    minutes: p.minutes || 0,
-    ask: p.ask || '',
+    cover: p.cover || '',
+    summary: p.summary || '',
     question_ids: [...(row.question_ids || [])],
-    sort: row.sort || 0,
     status: row.status || 'published',
   })
   dialog.value = true
 }
 
-async function save() {
+function pickCover() {
+  fileInput.value?.click()
+}
+
+async function onCover(e) {
+  const file = e.target.files?.[0]
+  e.target.value = ''
+  if (!file) return
+  uploading.value = true
+  try {
+    const dataUrl = await new Promise((resolve, reject) => {
+      const img = new Image()
+      const url = URL.createObjectURL(file)
+      img.onload = () => {
+        const scale = Math.min(1, 1200 / Math.max(img.width, img.height))
+        const canvas = document.createElement('canvas')
+        canvas.width = Math.round(img.width * scale)
+        canvas.height = Math.round(img.height * scale)
+        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height)
+        URL.revokeObjectURL(url)
+        resolve(canvas.toDataURL('image/jpeg', 0.82))
+      }
+      img.onerror = () => reject(new Error('图片读取失败'))
+      img.src = url
+    })
+    const up = await api.post('/api/upload', { data: dataUrl })
+    form.cover = up.url
+  } catch (err) {
+    ElMessage.error(err.message)
+  } finally {
+    uploading.value = false
+  }
+}
+
+function recommendQuestions() {
+  const picked = allQuestions.value.filter((q) => q.category === form.topic).slice(0, 5)
+  if (!picked.length) {
+    ElMessage.warning(`主题「${form.topic}」下还没有题目，可先去题库补题`)
+    return
+  }
+  form.question_ids = picked.map((q) => q.id)
+  ElMessage.success(`已按主题选 ${picked.length} 道题`)
+}
+
+async function save(status) {
   if (!form.title.trim()) return ElMessage.warning('标题必填')
-  if (!form.body.trim()) return ElMessage.warning('正文不能为空')
+  if (!paragraphs.value.length) return ElMessage.warning('正文不能为空')
   saving.value = true
   try {
-    const res = await api.post('/api/v1/content', { ...form })
+    const t = typeDef.value
+    const chars = form.body.replace(/\s/g, '').length
+    const payload = {
+      id: form.id,
+      kind: t.kind,
+      cat: t.cat,
+      tag: t.tag,
+      topic: form.topic || '通用',
+      title: form.title.trim(),
+      body: form.body,
+      cover: form.cover,
+      summary: form.summary,
+      date: new Date().toISOString().slice(0, 10),
+      minutes: Math.max(1, Math.ceil(chars / 300)),
+      ask: t.ask,
+      sort: 0,
+      status: status || form.status,
+      question_ids: form.question_ids,
+    }
+    const res = await api.post('/api/v1/content', payload)
     if (res?.warning) ElMessage.warning(res.warning)
-    else ElMessage.success('已保存')
+    else ElMessage.success(status === 'draft' ? '已存草稿' : '已发布')
     dialog.value = false
     await load()
   } catch (e) {
@@ -109,20 +188,24 @@ async function save() {
 
 async function toggleStatus(row) {
   const next = row.status === 'published' ? 'archived' : 'published'
+  const p = row.payload || {}
   try {
     await api.post('/api/v1/content', {
       id: row.id,
       kind: row.kind,
       cat: row.cat,
+      tag: p.tag || '',
+      topic: p.topic || '通用',
       title: row.title,
-      sort: row.sort,
+      body: Array.isArray(p.body) ? p.body.join('\n') : p.body || '',
+      cover: p.cover || '',
+      summary: p.summary || '',
+      date: p.date || '',
+      minutes: p.minutes || 0,
+      ask: p.ask || '',
+      sort: row.sort || 0,
       status: next,
-      body: Array.isArray(row.payload?.body) ? row.payload.body.join('\n') : row.payload?.body || '',
-      tag: row.payload?.tag || '',
-      summary: row.payload?.summary || '',
-      date: row.payload?.date || '',
-      minutes: row.payload?.minutes || 0,
-      ask: row.payload?.ask || '',
+      question_ids: [...(row.question_ids || [])],
     })
     ElMessage.success(next === 'published' ? '已上架' : '已下架')
     await load()
@@ -165,12 +248,10 @@ onMounted(async () => {
 <template>
   <div>
     <div class="toolbar">
-      <div class="muted">
-        这里维护员工端首页「安全文化」和图文详情。发布后小程序与电脑端同时可见；下架后立即隐藏。
-      </div>
+      <div class="muted">发一篇安全文化/图文：粘正文、选类型和主题、可配图和配题，发布后员工端同时可见。</div>
       <div class="acts">
         <el-select v-model="filter.kind" placeholder="全部类型" clearable style="width: 130px" @change="load">
-          <el-option v-for="(label, k) in KIND" :key="k" :label="label" :value="k" />
+          <el-option v-for="(label, k) in KIND_FILTER" :key="k" :label="label" :value="k" />
         </el-select>
         <el-select v-model="filter.status" placeholder="全部状态" clearable style="width: 120px" @change="load">
           <el-option v-for="(label, k) in STATUS" :key="k" :label="label" :value="k" />
@@ -180,23 +261,21 @@ onMounted(async () => {
     </div>
 
     <el-table :data="rows" v-loading="loading" size="small">
-      <el-table-column label="类型" width="100">
+      <el-table-column label="类型" width="110">
         <template #default="{ row }">
-          <el-tag size="small" :type="row.kind === 'culture' ? 'warning' : 'primary'">{{ KIND[row.kind] }}</el-tag>
+          <el-tag size="small" :type="row.kind === 'culture' ? 'warning' : 'primary'">{{ typeLabel(row) }}</el-tag>
         </template>
       </el-table-column>
-      <el-table-column prop="cat" label="分类" width="100" />
-        <el-table-column label="主题" width="110">
-          <template #default="{ row }">{{ row.topic || '通用' }}</template>
-        </el-table-column>
-        <el-table-column label="配套题" width="90">
-          <template #default="{ row }">{{ (row.question_ids || []).length || '按主题' }}</template>
-        </el-table-column>
+      <el-table-column label="主题" width="110">
+        <template #default="{ row }">{{ row.topic || '通用' }}</template>
+      </el-table-column>
+      <el-table-column label="配题" width="80">
+        <template #default="{ row }">{{ (row.question_ids || []).length || '按主题' }}</template>
+      </el-table-column>
       <el-table-column prop="title" label="标题" min-width="260" show-overflow-tooltip />
-      <el-table-column label="摘要" min-width="220" show-overflow-tooltip>
+      <el-table-column label="摘要" min-width="200" show-overflow-tooltip>
         <template #default="{ row }">{{ row.payload?.summary || row.payload?.tag || '—' }}</template>
       </el-table-column>
-      <el-table-column prop="sort" label="排序" width="70" />
       <el-table-column label="状态" width="90">
         <template #default="{ row }">
           <el-tag size="small" :type="row.status === 'published' ? 'success' : 'info'">
@@ -218,74 +297,74 @@ onMounted(async () => {
       </el-table-column>
     </el-table>
 
-    <el-dialog v-model="dialog" :title="dialogTitle" width="640px">
-      <el-form label-width="88px">
-        <el-form-item label="类型">
-          <el-select v-model="form.kind" style="width: 200px">
-            <el-option v-for="(label, k) in KIND" :key="k" :label="label" :value="k" />
+    <el-dialog v-model="dialog" :title="dialogTitle" width="720px">
+      <el-form label-width="92px">
+        <el-form-item label="内容类型">
+          <el-select v-model="form.typeKey" style="width: 220px">
+            <el-option v-for="t in TYPES" :key="t.key" :label="t.label" :value="t.key" />
           </el-select>
+          <span class="muted" style="margin-left: 12px">决定员工端展示的分类和角标</span>
         </el-form-item>
-        <el-form-item label="分类">
-          <el-select v-model="form.topic" filterable placeholder="主题" style="width: 200px; margin-right: 8px">
+        <el-form-item label="主题">
+          <el-select v-model="form.topic" filterable style="width: 220px">
             <el-option v-for="t in topics" :key="t" :label="t" :value="t" />
           </el-select>
-          <el-select v-model="form.cat" allow-create filterable style="width: 200px">
-            <el-option v-for="c in CATS" :key="c" :label="c" :value="c" />
-          </el-select>
+          <span class="muted" style="margin-left: 12px">和题库分类一致，用于自动匹配相关题</span>
         </el-form-item>
-        <el-form-item label="配套题目">
-          <el-select v-model="form.question_ids" multiple filterable style="width: 100%"
-                     placeholder="可选；不选则按主题自动匹配">
-            <el-option v-for="q in allQuestions" :key="q.id" :label="`#${q.id} ${q.stem}`" :value="q.id" />
-          </el-select>
+        <el-form-item label="标题"><el-input v-model="form.title" maxlength="80" show-word-limit /></el-form-item>
+        <el-form-item label="正文">
+          <el-input
+            v-model="form.body"
+            type="textarea"
+            :rows="12"
+            placeholder="直接从 Word / 公众号 / 微信群粘贴，空行自动分段"
+          />
         </el-form-item>
-        <el-form-item label="标题"><el-input v-model="form.title" /></el-form-item>
-        <el-form-item label="角标">
-          <el-input v-model="form.tag" placeholder="如：案例 / 寄语 / 光荣榜" style="width: 200px" />
+        <el-form-item label="封面">
+          <input ref="fileInput" type="file" accept="image/*" style="display: none" @change="onCover" />
+          <div style="display: flex; gap: 12px; align-items: center">
+            <img v-if="form.cover" :src="form.cover" alt="封面" style="width: 120px; height: 72px; object-fit: cover; border: 1px solid #ddd" />
+            <el-button :loading="uploading" @click="pickCover">{{ form.cover ? '更换封面' : '上传封面' }}</el-button>
+            <el-button v-if="form.cover" link type="danger" @click="form.cover = ''">移除</el-button>
+            <span class="muted">选填，建议 16:9</span>
+          </div>
         </el-form-item>
         <el-form-item label="摘要">
-          <el-input v-model="form.summary" type="textarea" :rows="2" placeholder="列表页展示的一句话" />
+          <el-input v-model="form.summary" maxlength="120" placeholder="选填；不填就取正文第一段" />
         </el-form-item>
-        <el-form-item label="正文">
-          <el-input v-model="form.body" type="textarea" :rows="8" placeholder="一行一段，空行会被忽略" />
-        </el-form-item>
-        <el-form-item label="日期">
-          <el-input v-model="form.date" placeholder="2026-11-26" style="width: 200px" />
-        </el-form-item>
-        <el-form-item label="阅读分钟">
-          <el-input-number v-model="form.minutes" :min="0" :max="120" />
-        </el-form-item>
-        <el-form-item label="问 AI 提示">
-          <el-input v-model="form.ask" placeholder="详情页「问问 AI」的预置问题" />
-        </el-form-item>
-        <el-form-item label="排序">
-          <el-input-number v-model="form.sort" :min="0" :max="999" />
-        </el-form-item>
-        <el-form-item label="状态">
-          <el-select v-model="form.status" style="width: 200px">
-            <el-option v-for="(label, k) in STATUS" :key="k" :label="label" :value="k" />
-          </el-select>
+        <el-form-item label="配套题目">
+          <div style="width: 100%">
+            <div style="display: flex; gap: 8px; margin-bottom: 8px">
+              <el-button size="small" @click="recommendQuestions">按主题推荐</el-button>
+              <span class="muted">选填；不选则员工做题时按主题/岗位自动匹配</span>
+            </div>
+            <el-select v-model="form.question_ids" multiple filterable style="width: 100%" placeholder="可不选">
+              <el-option v-for="q in allQuestions" :key="q.id" :label="`#${q.id} ${q.stem}`" :value="q.id" />
+            </el-select>
+          </div>
         </el-form-item>
       </el-form>
       <template #footer>
         <el-button @click="dialog = false">取消</el-button>
-        <el-button type="primary" :loading="saving" @click="save">保存</el-button>
+        <el-button @click="preview = true">预览</el-button>
+        <el-button :loading="saving" @click="save('draft')">存草稿</el-button>
+        <el-button type="primary" :loading="saving" @click="save('published')">发布</el-button>
       </template>
     </el-dialog>
+
+    <el-drawer v-model="preview" title="员工端预览（简版）" size="420px">
+      <div style="background: #f2ece0; padding: 16px; min-height: 100%">
+        <div style="background: #fffdf6; border: 1px solid #d8cdb6; padding: 16px">
+          <span style="display: inline-block; border: 1px solid #a5311f; color: #a5311f; padding: 1px 8px; font-size: 12px">
+            {{ typeDef.label }}
+          </span>
+          <h2 style="font-family: serif; margin: 12px 0 8px">{{ form.title || '（未填标题）' }}</h2>
+          <div class="muted" style="font-size: 12px">{{ form.topic }} · {{ new Date().toISOString().slice(0, 10) }}</div>
+          <img v-if="form.cover" :src="form.cover" alt="封面" style="width: 100%; margin: 12px 0; border: 1px solid #d8cdb6" />
+          <p v-for="(p, i) in paragraphs" :key="i" style="line-height: 1.8; margin: 10px 0">{{ p }}</p>
+          <div class="muted" style="font-size: 12px; margin-top: 16px">内容仅供参考，以规程原文和现场指令为准</div>
+        </div>
+      </div>
+    </el-drawer>
   </div>
 </template>
-
-<style scoped>
-.toolbar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 16px;
-  margin-bottom: 12px;
-}
-.acts {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-}
-</style>

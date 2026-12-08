@@ -357,7 +357,11 @@ async function removeItem(row) {
     <el-dialog v-model="dialog" :title="form.id ? '编辑学习条目' : '新建学习条目'" width="640px">
       <el-form label-width="88px">
         <el-form-item label="标题"><el-input v-model="form.title" /></el-form-item>
-        <el-form-item label="分类"><el-input v-model="form.category" /></el-form-item>
+        <el-form-item label="分类">
+          <el-select v-model="form.category" filterable allow-create default-first-option style="width: 220px">
+            <el-option v-for="t in qTopics" :key="t" :label="t" :value="t" />
+          </el-select>
+        </el-form-item>
         <el-form-item label="适用岗位">
           <el-select v-model="form.post" filterable allow-create clearable placeholder="留空表示全部岗位" style="width: 100%">
             <el-option v-for="p in posts" :key="p" :label="p" :value="p" />

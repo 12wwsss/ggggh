@@ -14,6 +14,9 @@ const depts = ref([])
 const dialog = ref(false)
 const form = reactive({ title: '', question_ids: [], pass_score: 60, duration_min: 60, max_attempts: 1, dept_ids: [], job: '', generic: false })
 const filterJob = ref('')
+const qCat = ref('')
+const qTopics = ref([])
+const qCount = ref(10)
 const posts = ref([])
 
 const publishDialog = ref(false)
@@ -62,6 +65,10 @@ async function loadPosts() {
   try {
     const data = await api.get('/api/v1/posts')
     posts.value = (data.list || data || []).filter((p) => p.status !== 'disabled')
+    try {
+      const o = await api.get('/api/options')
+      qTopics.value = o.topics || []
+    } catch {}
   } catch {
     posts.value = []
   }
@@ -85,6 +92,18 @@ function openCreate() {
     dept_ids: [],
   })
   dialog.value = true
+}
+
+function pickRandomQuestions() {
+  const pool = allQuestions.value.filter(
+    (q) => (!qCat.value || q.category === qCat.value) && q.status === 'published',
+  )
+  const picked = [...pool].sort(() => Math.random() - 0.5).slice(0, qCount.value)
+  if (!picked.length) {
+    ElMessage.warning('没有符合条件的题目')
+    return
+  }
+  form.question_ids = picked.map((q) => q.id)
 }
 
 async function save() {
@@ -195,6 +214,14 @@ function exportRecords() {
       <el-form label-width="88px">
         <el-form-item label="试卷标题"><el-input v-model="form.title" /></el-form-item>
         <el-form-item label="选择题目">
+          <div style="display: flex; gap: 8px; margin-bottom: 8px; width: 100%">
+            <el-select v-model="qCat" clearable filterable placeholder="按分类筛选" style="width: 160px">
+              <el-option v-for="t in qTopics" :key="t" :label="t" :value="t" />
+            </el-select>
+            <el-input-number v-model="qCount" :min="1" :max="50" style="width: 120px" />
+            <el-button @click="pickRandomQuestions">随机抽题</el-button>
+            <span class="muted" style="font-size: 12px">从题库按分类随机抽，可再手动增减</span>
+          </div>
           <el-select v-model="form.question_ids" multiple filterable style="width: 100%" placeholder="从题库中选择">
             <el-option v-for="q in allQuestions" :key="q.id" :label="`#${q.id} ${q.stem}`" :value="q.id" />
           </el-select>

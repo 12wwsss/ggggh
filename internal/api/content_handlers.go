@@ -109,8 +109,9 @@ type contentReq struct {
 	Minutes int    `json:"minutes"`
 	Sort    int    `json:"sort"`
 	Status  string `json:"status"`
-	// QuestionIDs 是内容配套题目（可选，不选则按主题匹配）
-	QuestionIDs []int64 `json:"question_ids"`
+	// QuestionIDs 是内容配套题目（可选，不选则按主题匹配）；
+	// 用指针区分「没传」与「传空数组」，避免下架等局部更新把已有关联清空。
+	QuestionIDs *[]int64 `json:"question_ids"`
 }
 
 // saveContent 新增或修改内容（安全文化、图文、宣贯解读）。
@@ -189,16 +190,18 @@ func (s *Server) saveContent(c *gin.Context) {
 		fail(c, http.StatusInternalServerError, "保存内容失败")
 		return
 	}
-	if err := s.Store.SetContentQuestions(c.Request.Context(), id, req.QuestionIDs); err != nil {
-		s.Log.Error("保存内容题目失败", "err", err)
-		fail(c, http.StatusInternalServerError, "保存内容题目失败")
-		return
-	}
 	warning := ""
-	if len(req.QuestionIDs) == 0 {
-		// 没手工指定题目时提示该主题有没有题，避免发布后“做不了题”
-		if n, err := s.Store.CountPublishedQuestionsByCategory(c.Request.Context(), topic); err == nil && n == 0 {
-			warning = "当前主题「" + topic + "」在题库里还没有已发布的题目，员工做题会按岗位兜底"
+	if req.QuestionIDs != nil {
+		if err := s.Store.SetContentQuestions(c.Request.Context(), id, *req.QuestionIDs); err != nil {
+			s.Log.Error("保存内容题目失败", "err", err)
+			fail(c, http.StatusInternalServerError, "保存内容题目失败")
+			return
+		}
+		if len(*req.QuestionIDs) == 0 {
+			// 没手工指定题目时提示该主题有没有题，避免发布后“做不了题”
+			if n, err := s.Store.CountPublishedQuestionsByCategory(c.Request.Context(), topic); err == nil && n == 0 {
+				warning = "当前主题「" + topic + "」在题库里还没有已发布的题目，员工做题会按岗位兜底"
+			}
 		}
 	}
 	ok(c, gin.H{"id": id, "warning": warning})
