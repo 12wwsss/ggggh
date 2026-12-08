@@ -66,7 +66,7 @@ onMounted(async () => {
         plain
         type="primary"
         style="margin-top: 10px"
-        @click="router.push({ path: '/practice', query: { related: '1', kw: item.title, c: item.cat || '' } })"
+        @click="router.push({ path: '/practice', query: { related: '1', kw: item.title, c: item.topic || item.cat || '' } })"
       >
         做一组相关的题
       </van-button>

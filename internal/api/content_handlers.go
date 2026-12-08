@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"net/http"
 	"strings"
 
@@ -10,6 +11,59 @@ import (
 )
 
 var contentKinds = map[string]bool{"article": true, "culture": true, "notice": true}
+
+// topicOptions 是内容与题库共用的主题词表，保证「相关内容/相关题」能对上。
+var topicOptions = []string{"顶板管理", "通风瓦斯", "机电运输", "防治水", "爆破", "职业健康", "通用"}
+
+func validTopic(t string) bool {
+	t = strings.TrimSpace(t)
+	if t == "" {
+		return false
+	}
+	for _, v := range topicOptions {
+		if v == t {
+			return true
+		}
+	}
+	return false
+}
+
+// allTopics 是下拉与校验用的完整主题集合：内置主题 + 题库/内容里已使用的分类。
+func (s *Server) allTopics(ctx context.Context) []string {
+	seen := map[string]bool{}
+	out := []string{}
+	add := func(v string) {
+		v = strings.TrimSpace(v)
+		if v != "" && !seen[v] {
+			seen[v] = true
+			out = append(out, v)
+		}
+	}
+	for _, v := range topicOptions {
+		add(v)
+	}
+	for _, v := range s.Store.DistinctQuizCategories(ctx) {
+		add(v)
+	}
+	for _, v := range s.Store.DistinctContentTopics(ctx) {
+		add(v)
+	}
+	return out
+}
+
+// topicAllowed 允许内置主题与历史已用分类，避免老数据被判非法。
+func (s *Server) topicAllowed(ctx context.Context, t string) bool {
+	t = strings.TrimSpace(t)
+	if validTopic(t) {
+		return true
+	}
+	for _, v := range s.allTopics(ctx) {
+		if v == t {
+			return true
+		}
+	}
+	return false
+}
 
 // listContent 管理端内容列表（含草稿与下架）。
 func (s *Server) listContent(c *gin.Context) {
@@ -35,6 +89,7 @@ type contentReq struct {
 	ID      string `json:"id"`
 	Kind    string `json:"kind"`
 	Cat     string `json:"cat"`
+	Topic   string `json:"topic"`
 	Title   string `json:"title"`
 	Tag     string `json:"tag"`
 	Summary string `json:"summary"`
@@ -85,6 +140,15 @@ func (s *Server) saveContent(c *gin.Context) {
 			body = append(body, p)
 		}
 	}
+	topic := strings.TrimSpace(req.Topic)
+	if topic == "" {
+		topic = "通用"
+	}
+	if !s.topicAllowed(c.Request.Context(), topic) {
+		fail(c, http.StatusBadRequest, "主题必填，请从下拉里选择")
+		return
+	}
+	payload["topic"] = topic
 	payload["tag"] = strings.TrimSpace(req.Tag)
 	payload["summary"] = strings.TrimSpace(req.Summary)
 	payload["body"] = body

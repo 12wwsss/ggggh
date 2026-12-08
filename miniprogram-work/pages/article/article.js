@@ -41,7 +41,8 @@ Page({
     // 按标题里的主题词匹配题目：同一张卡每次抽到的题一致
     let url = '/pages/quiz/quiz?auto=1&related=1&count=5'
     if (it.title) url += '&kw=' + encodeURIComponent(it.title)
-    if (it.cat && it.cat !== '知识卡') url += '&c=' + encodeURIComponent(it.cat)
+    const topic = it.topic || (it.cat && it.cat !== '知识卡' ? it.cat : '')
+    if (topic) url += '&c=' + encodeURIComponent(topic)
     if (it.post) url += '&job=' + encodeURIComponent(it.post)
     wx.navigateTo({ url })
   },

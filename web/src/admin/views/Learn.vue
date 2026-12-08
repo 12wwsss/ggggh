@@ -16,7 +16,9 @@ const form = reactive({ id: 0, title: '', category: '规程', post: '', content:
 const quizDialog = ref(false)
 const quizItem = ref(null)
 const questions = ref([])
-const qForm = reactive({ stem: '', options: '', answer: 'A', analysis: '' })
+const qForm = reactive({ stem: '', options: '', answer: 'A', analysis: '', category: '', job: '通用' })
+const qTopics = ref([])
+const qJobs = ref([])
 
 async function load() {
   loading.value = true
@@ -174,6 +176,10 @@ async function addQuestion() {
     ElMessage.warning('题干与选项必填')
     return
   }
+  if (!qForm.category) {
+    ElMessage.warning('请选择题目分类（必填）')
+    return
+  }
   const options = qForm.options
     .split('\n')
     .map((s) => s.trim())
@@ -189,9 +195,11 @@ async function addQuestion() {
       answer: qForm.answer,
       analysis: qForm.analysis,
       difficulty: 'normal',
+      category: qForm.category,
+      job: qForm.job,
     })
     ElMessage.success('已添加')
-    Object.assign(qForm, { stem: '', options: '', answer: 'A', analysis: '' })
+    Object.assign(qForm, { stem: '', options: '', answer: 'A', analysis: '', category: qForm.category, job: qForm.job })
     await loadQuestions(quizItem.value.id)
   } catch (e) {
     ElMessage.error(e.message)
@@ -403,6 +411,17 @@ async function removeItem(row) {
         </el-form-item>
         <el-form-item label="答案"><el-input v-model="qForm.answer" style="width: 120px" /></el-form-item>
         <el-form-item label="解析"><el-input v-model="qForm.analysis" type="textarea" :rows="2" /></el-form-item>
+        <el-form-item label="分类">
+          <el-select v-model="qForm.category" placeholder="必选" style="width: 220px">
+            <el-option v-for="t in qTopics" :key="t" :label="t" :value="t" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="适用岗位">
+          <el-select v-model="qForm.job" filterable style="width: 220px">
+            <el-option label="通用" value="通用" />
+            <el-option v-for="j in qJobs" :key="j" :label="j" :value="j" />
+          </el-select>
+        </el-form-item>
         <el-form-item>
           <el-button type="primary" @click="addQuestion">添加题目</el-button>
         </el-form-item>

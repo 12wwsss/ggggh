@@ -176,6 +176,8 @@ type QuizQuestion struct {
 	Analysis   string   `json:"analysis,omitempty"`
 	Difficulty string   `json:"difficulty"`
 	Status     string   `json:"status"`
+	Category   string   `json:"category,omitempty"`
+	Job        string   `json:"job,omitempty"`
 }
 
 // ExamPaper 试卷。

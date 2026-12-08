@@ -1025,6 +1025,7 @@ func (s *Server) compatOptions(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{
 		"ok":        true,
 		"jobs":      jobs,
+		"topics":    s.allTopics(c.Request.Context()),
 		"teams":     teams,
 		"mediaCats": mediaCats,
 		"contact":   contact,

@@ -188,15 +188,16 @@ func (s *Store) ListQuizQuestions(ctx context.Context, itemID *int64, ids []int6
 func (s *Store) CreateQuizQuestion(ctx context.Context, q *model.QuizQuestion) (int64, error) {
 	opts, _ := json.Marshal(q.Options)
 	var id int64
-	err := s.pool.QueryRow(ctx, `insert into quiz_question(item_id, stem, options, answer, analysis, difficulty, status)
-		values ($1,$2,$3,$4,nullif($5,''),$6,coalesce(nullif($7,''),'pending')) returning id`,
-		q.ItemID, q.Stem, opts, q.Answer, q.Analysis, q.Difficulty, q.Status).Scan(&id)
+	err := s.pool.QueryRow(ctx, `insert into quiz_question(item_id, stem, options, answer, analysis, difficulty, status, category, job)
+		values ($1,$2,$3,$4,nullif($5,''),$6,coalesce(nullif($7,''),'pending'),nullif($8,''),nullif($9,'')) returning id`,
+		q.ItemID, q.Stem, opts, q.Answer, q.Analysis, q.Difficulty, q.Status, q.Category, q.Job).Scan(&id)
 	return id, wrapErr("新建题目", err)
 }
 
 // ListQuizQuestionsAdmin 题库管理：按状态列出（空为全部）。
 func (s *Store) ListQuizQuestionsAdmin(ctx context.Context, itemID *int64, status string) ([]model.QuizQuestion, error) {
-	rows, err := s.pool.Query(ctx, `select id, item_id, stem, options, answer, coalesce(analysis,''), difficulty, status
+	rows, err := s.pool.Query(ctx, `select id, item_id, stem, options, answer, coalesce(analysis,''), difficulty, status,
+		coalesce(category,''), coalesce(job,'')
 		from quiz_question
 		where ($1::bigint is null or item_id=$1) and ($2='' or status=$2)
 		order by id desc`, itemID, status)
@@ -208,7 +209,8 @@ func (s *Store) ListQuizQuestionsAdmin(ctx context.Context, itemID *int64, statu
 	for rows.Next() {
 		var q model.QuizQuestion
 		var opts []byte
-		if err := rows.Scan(&q.ID, &q.ItemID, &q.Stem, &opts, &q.Answer, &q.Analysis, &q.Difficulty, &q.Status); err != nil {
+		if err := rows.Scan(&q.ID, &q.ItemID, &q.Stem, &opts, &q.Answer, &q.Analysis, &q.Difficulty, &q.Status,
+			&q.Category, &q.Job); err != nil {
 			return nil, err
 		}
 		_ = json.Unmarshal(opts, &q.Options)

@@ -7,6 +7,8 @@ import { fmtTime } from '../../shared/format'
 const KIND = { article: '图文', culture: '安全文化', notice: '宣贯解读' }
 const STATUS = { draft: '草稿', published: '已发布', archived: '已下架' }
 const CATS = ['案例', '安全月', '寄语', '光荣榜', '知识卡', '规程宣贯', '警示教育']
+const TOPICS = ['顶板管理', '通风瓦斯', '机电运输', '防治水', '爆破', '职业健康', '通用']
+const topics = ref([...TOPICS])
 
 const rows = ref([])
 const loading = ref(false)
@@ -17,6 +19,7 @@ const form = reactive({
   id: '',
   kind: 'article',
   cat: '案例',
+  topic: '通用',
   title: '',
   tag: '',
   summary: '',
@@ -138,7 +141,13 @@ async function remove(row) {
   }
 }
 
-onMounted(load)
+onMounted(async () => {
+  await load()
+  try {
+    const o = await api.get('/api/options')
+    if (o.topics && o.topics.length) topics.value = o.topics
+  } catch {}
+})
 </script>
 
 <template>
@@ -165,6 +174,9 @@ onMounted(load)
         </template>
       </el-table-column>
       <el-table-column prop="cat" label="分类" width="100" />
+        <el-table-column label="主题" width="110">
+          <template #default="{ row }">{{ row.topic || '通用' }}</template>
+        </el-table-column>
       <el-table-column prop="title" label="标题" min-width="260" show-overflow-tooltip />
       <el-table-column label="摘要" min-width="220" show-overflow-tooltip>
         <template #default="{ row }">{{ row.payload?.summary || row.payload?.tag || '—' }}</template>
@@ -199,6 +211,9 @@ onMounted(load)
           </el-select>
         </el-form-item>
         <el-form-item label="分类">
+          <el-select v-model="form.topic" filterable placeholder="主题" style="width: 200px; margin-right: 8px">
+            <el-option v-for="t in topics" :key="t" :label="t" :value="t" />
+          </el-select>
           <el-select v-model="form.cat" allow-create filterable style="width: 200px">
             <el-option v-for="c in CATS" :key="c" :label="c" :value="c" />
           </el-select>

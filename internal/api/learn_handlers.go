@@ -253,6 +253,8 @@ type quizReq struct {
 	Answer     string   `json:"answer" binding:"required"`
 	Analysis   string   `json:"analysis"`
 	Difficulty string   `json:"difficulty"`
+	Category   string   `json:"category"`
+	Job        string   `json:"job"`
 }
 
 func (s *Server) setQuizQuestionStatus(c *gin.Context) {
@@ -286,6 +288,15 @@ func (s *Server) createQuizQuestion(c *gin.Context) {
 	if req.Difficulty == "" {
 		req.Difficulty = "normal"
 	}
+	category := strings.TrimSpace(req.Category)
+	if !s.topicAllowed(c.Request.Context(), category) {
+		fail(c, http.StatusBadRequest, "题目分类必填，请从下拉里选择")
+		return
+	}
+	job := strings.TrimSpace(req.Job)
+	if job == "" {
+		job = "通用"
+	}
 	itemID, _ := strconv.ParseInt(c.Query("item_id"), 10, 64)
 	var ptr *int64
 	if itemID > 0 {
@@ -294,6 +305,7 @@ func (s *Server) createQuizQuestion(c *gin.Context) {
 	id, err := s.Store.CreateQuizQuestion(c.Request.Context(), &model.QuizQuestion{
 		ItemID: ptr, Stem: req.Stem, Options: req.Options, Answer: req.Answer,
 		Analysis: req.Analysis, Difficulty: req.Difficulty, Status: "pending",
+		Category: category, Job: job,
 	})
 	if err != nil {
 		fail(c, http.StatusInternalServerError, "新建题目失败")

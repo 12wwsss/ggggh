@@ -15,6 +15,7 @@ type ContentItem struct {
 	ID        string         `json:"id"`
 	Kind      string         `json:"kind"`
 	Cat       string         `json:"cat"`
+	Topic     string         `json:"topic"`
 	Title     string         `json:"title"`
 	Sort      int            `json:"sort"`
 	Status    string         `json:"status"`
@@ -96,6 +97,9 @@ func (s *Store) ListContent(ctx context.Context, kind, status string, limit int)
 		}
 		_ = json.Unmarshal(raw, &it.Payload)
 		normalizeContentBody(it.Payload)
+		if v, ok := it.Payload["topic"].(string); ok {
+			it.Topic = v
+		}
 		out = append(out, it)
 	}
 	return out, rows.Err()
@@ -208,4 +212,40 @@ func (s *Store) ListDeptNames(ctx context.Context) ([]string, error) {
 		out = append(out, d.Name)
 	}
 	return out, nil
+}
+
+// DistinctQuizCategories 题库里已使用的分类（用于主题下拉，避免把历史分类判为非法）。
+func (s *Store) DistinctQuizCategories(ctx context.Context) []string {
+	rows, err := s.pool.Query(ctx, `select distinct category from quiz_question
+		where coalesce(category,'')<>'' order by 1`)
+	if err != nil {
+		return nil
+	}
+	defer rows.Close()
+	out := []string{}
+	for rows.Next() {
+		var c string
+		if err := rows.Scan(&c); err == nil {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
+// DistinctContentTopics 内容里已使用的主题。
+func (s *Store) DistinctContentTopics(ctx context.Context) []string {
+	rows, err := s.pool.Query(ctx, `select distinct payload->>'topic' from content_item
+		where coalesce(payload->>'topic','')<>'' order by 1`)
+	if err != nil {
+		return nil
+	}
+	defer rows.Close()
+	out := []string{}
+	for rows.Next() {
+		var c string
+		if err := rows.Scan(&c); err == nil {
+			out = append(out, c)
+		}
+	}
+	return out
 }

@@ -725,6 +725,28 @@ func main() {
 	}
 	check(dids(d1) != "" && dids(d1) == dids(d2), "今日练一练当天抽题一致")
 
+	// 分类约束：题目必须选分类，内容必须选主题（与题库共用词表）
+	code, _ = admin.call("POST", "/api/v1/quiz/questions", map[string]any{
+		"stem": "自检-缺分类", "options": []string{"甲", "乙"}, "answer": "A",
+	})
+	check(code == http.StatusBadRequest, "题目缺分类会被拒绝")
+	code, cc := admin.call("POST", "/api/v1/content", map[string]any{
+		"kind": "article", "cat": "知识卡", "topic": "通风瓦斯",
+		"title": "自检-内容主题", "body": "主题分类自检", "status": "draft",
+	})
+	check(code == http.StatusOK, "内容可保存主题分类")
+	if code == http.StatusOK {
+		_, cl2 := admin.call("GET", "/api/v1/content?kind=article&status=draft", nil)
+		foundTopic := false
+		for _, it := range asList(cl2) {
+			if m, ok := it.(map[string]any); ok && str(m["title"]) == "自检-内容主题" && str(m["topic"]) == "通风瓦斯" {
+				foundTopic = true
+			}
+		}
+		check(foundTopic, "内容列表返回主题分类")
+		_ = cc
+	}
+
 	// 学习条目小测：条目关联题目优先；没有关联题时按标题相关排序（与网页端规则一致）
 	code, liq := admin.call("POST", "/api/v1/learn/items", map[string]any{
 		"title": "自检-条目小测规则", "category": "顶板管理", "content": "用于验证条目小测抽题规则",
@@ -738,6 +760,7 @@ func main() {
 		check(len(fallbackItems) > 0, "条目无关联题时按相关排序抽题")
 		code, cq := admin.call("POST", fmt.Sprintf("/api/v1/quiz/questions?item_id=%d", itemQID), map[string]any{
 			"stem": "自检-条目专属题", "options": []string{"甲", "乙"}, "answer": "A", "analysis": "自检",
+			"category": "顶板管理", "job": "通用",
 		})
 		newQID := int64(num(cq["id"]))
 		if code == http.StatusOK && newQID > 0 {
