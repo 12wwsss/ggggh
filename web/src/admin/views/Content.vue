@@ -15,6 +15,7 @@ const TYPES = [
   { key: 'month', label: '安全月活动', kind: 'culture', cat: '安全月', tag: '安全月', ask: '这次安全月活动要做什么？' },
   { key: 'honor', label: '光荣榜', kind: 'culture', cat: '光荣榜', tag: '光荣榜', ask: '这次表彰的是谁、做了什么？' },
   { key: 'words', label: '领导寄语', kind: 'culture', cat: '寄语', tag: '寄语', ask: '这段寄语强调了什么？' },
+  { key: 'warn', label: '警示教育', kind: 'article', cat: '警示教育', tag: '警示教育', ask: '这次警示教育的关键教训是什么？' },
 ]
 
 const topics = ref([])
@@ -38,6 +39,10 @@ const form = reactive({
   summary: '',
   question_ids: [],
   status: 'published',
+  sort: 0,
+  minutes: 0,
+  ask: '',
+  tag: '',
 })
 
 const dialogTitle = computed(() => (form.id ? '编辑内容' : '新建内容'))
@@ -81,6 +86,10 @@ function reset() {
     summary: '',
     question_ids: [],
     status: 'published',
+    sort: 0,
+    minutes: 0,
+    ask: '',
+    tag: '',
   })
 }
 
@@ -102,6 +111,10 @@ function openEdit(row) {
     summary: p.summary || '',
     question_ids: [...(row.question_ids || [])],
     status: row.status || 'published',
+    sort: row.sort || 0,
+    minutes: p.minutes || 0,
+    ask: p.ask || '',
+    tag: p.tag || '',
   })
   dialog.value = true
 }
@@ -161,16 +174,16 @@ async function save(status) {
       id: form.id,
       kind: t.kind,
       cat: t.cat,
-      tag: t.tag,
+      tag: (form.tag || '').trim() || t.tag,
       topic: form.topic || '通用',
       title: form.title.trim(),
       body: form.body,
       cover: form.cover,
       summary: form.summary,
       date: new Date().toISOString().slice(0, 10),
-      minutes: Math.max(1, Math.ceil(chars / 300)),
-      ask: t.ask,
-      sort: 0,
+      minutes: form.minutes > 0 ? form.minutes : Math.max(1, Math.ceil(chars / 300)),
+      ask: (form.ask || '').trim() || t.ask,
+      sort: form.sort || 0,
       status: status || form.status,
       question_ids: form.question_ids,
     }
@@ -331,6 +344,30 @@ onMounted(async () => {
         </el-form-item>
         <el-form-item label="摘要">
           <el-input v-model="form.summary" maxlength="120" placeholder="选填；不填就取正文第一段" />
+        </el-form-item>
+        <el-form-item label="高级选项">
+          <el-collapse style="width: 100%">
+            <el-collapse-item title="排序 / 阅读分钟 / 问 AI 提示 / 角标（不填用默认）" name="adv">
+              <div style="display: flex; gap: 16px; flex-wrap: wrap">
+                <div>
+                  <div class="muted" style="font-size: 12px">排序（小的在前）</div>
+                  <el-input-number v-model="form.sort" :min="0" :max="999" />
+                </div>
+                <div>
+                  <div class="muted" style="font-size: 12px">阅读分钟（0=按字数自动）</div>
+                  <el-input-number v-model="form.minutes" :min="0" :max="120" />
+                </div>
+                <div style="flex: 1; min-width: 220px">
+                  <div class="muted" style="font-size: 12px">角标（默认跟随类型）</div>
+                  <el-input v-model="form.tag" placeholder="如：案例 / 寄语 / 光荣榜" />
+                </div>
+                <div style="flex: 1; min-width: 260px">
+                  <div class="muted" style="font-size: 12px">问 AI 提示（默认按类型生成）</div>
+                  <el-input v-model="form.ask" placeholder="详情页「问问 AI」的预置问题" />
+                </div>
+              </div>
+            </el-collapse-item>
+          </el-collapse>
         </el-form-item>
         <el-form-item label="配套题目">
           <div style="width: 100%">

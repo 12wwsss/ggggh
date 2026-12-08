@@ -763,6 +763,34 @@ func main() {
 		}
 	}
 
+	// 内容局部更新（如下架）不能把已配的题目清空
+	if len(qids) >= 1 {
+		firstQ := int64(num(qids[0]))
+		code, cc := admin.call("POST", "/api/v1/content", map[string]any{
+			"kind": "article", "cat": "知识卡", "topic": "通风瓦斯", "title": "自检-局部更新保留配题",
+			"body": "自检", "status": "published", "question_ids": []int64{firstQ},
+		})
+		cid := str(cc["id"])
+		check(code == http.StatusOK && cid != "", "内容可先关联题目")
+		if cid != "" {
+			// 不带 question_ids 再保存一次（模拟下架/改标题）
+			code, _ = admin.call("POST", "/api/v1/content", map[string]any{
+				"id": cid, "kind": "article", "cat": "知识卡", "topic": "通风瓦斯",
+				"title": "自检-局部更新保留配题", "body": "自检", "status": "archived",
+			})
+			_, cl3 := admin.call("GET", "/api/v1/content?kind=article&status=archived", nil)
+			kept := 0
+			for _, it := range asList(cl3) {
+				if m, ok := it.(map[string]any); ok && str(m["id"]) == cid {
+					if arr, ok := m["question_ids"].([]any); ok {
+						kept = len(arr)
+					}
+				}
+			}
+			check(code == http.StatusOK && kept == 1, "内容局部更新不清空配题")
+		}
+	}
+
 	// 学习条目小测：条目关联题目优先；没有关联题时按标题相关排序（与网页端规则一致）
 	code, liq := admin.call("POST", "/api/v1/learn/items", map[string]any{
 		"title": "自检-条目小测规则", "category": "顶板管理", "content": "用于验证条目小测抽题规则",
